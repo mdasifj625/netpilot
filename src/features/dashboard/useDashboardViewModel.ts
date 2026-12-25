@@ -37,6 +37,7 @@ export function useDashboardViewModel() {
   const [isNeighborsExpanded, setIsNeighborsExpanded] = useState(false);
 
   const prevTrafficRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
+  const isPingingRef = useRef(false);
 
   const fadeAnims = useRef(Array.from({ length: 6 }, () => new Animated.Value(0))).current;
   const slideAnims = useRef(Array.from({ length: 6 }, () => new Animated.Value(20))).current;
@@ -90,23 +91,29 @@ export function useDashboardViewModel() {
   }, []);
 
   const runPingSample = useCallback(async () => {
+    if (isPingingRef.current) return;
+    isPingingRef.current = true;
     const rawTarget = settings.customPingTarget.trim() || "1.1.1.1";
     const cleanHost = rawTarget.replace(/^https?:\/\//i, "").split("/")[0] || "1.1.1.1";
 
-    if (Platform.OS === "web") {
-      const start = Date.now();
-      try {
-        await fetch(`https://${cleanHost}`, { method: "HEAD", mode: "no-cors" });
-        const ms = Date.now() - start;
-        setPingLatency(ms);
-        setPingHistory((prev) => [...prev.slice(-14), ms]);
-      } catch {
-        setPingLatency(null);
-      }
-      return;
-    }
-
     try {
+      if (Platform.OS === "web") {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const start = Date.now();
+        try {
+          await fetch(`https://${cleanHost}`, { method: "HEAD", mode: "no-cors", signal: controller.signal });
+          const ms = Date.now() - start;
+          setPingLatency(ms);
+          setPingHistory((prev) => [...prev.slice(-14), ms]);
+        } catch {
+          setPingLatency(null);
+        } finally {
+          clearTimeout(timer);
+        }
+        return;
+      }
+
       const res = await pingHost(cleanHost, 1);
       if (res.received > 0 && res.avgMs >= 0) {
         const ms = Math.round(res.avgMs * 10) / 10;
@@ -117,6 +124,8 @@ export function useDashboardViewModel() {
       }
     } catch {
       setPingLatency(null);
+    } finally {
+      isPingingRef.current = false;
     }
   }, [settings.customPingTarget]);
 

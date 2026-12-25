@@ -15,6 +15,17 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
+              name="tools"
+              options={{
+                headerShown: true,
+                presentation: "modal",
+                headerTitle: "Network Tools",
+                headerStyle: { backgroundColor: "#0f172a" },
+                headerTintColor: "#f8fafc",
+                headerTitleStyle: { fontWeight: "bold" },
+              }}
+            />
+            <Stack.Screen
               name="settings"
               options={{
                 headerShown: true,

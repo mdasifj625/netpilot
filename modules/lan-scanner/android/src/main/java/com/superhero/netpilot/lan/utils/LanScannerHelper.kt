@@ -7,6 +7,7 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 
 object LanScannerHelper {
     private val IPV4_REGEX = Regex("^((25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1?\\d?\\d)$")
@@ -37,7 +38,8 @@ object LanScannerHelper {
             val linkProperties = cm.getLinkProperties(activeNetwork) ?: return null
             val linkAddr =
                 linkProperties.linkAddresses.firstOrNull {
-                    it.address.hostAddress != null && !it.address.hostAddress!!.contains(":")
+                    val host = it.address.hostAddress
+                    host != null && !host.contains(":")
                 } ?: return null
 
             val ipv4 = linkAddr.address.hostAddress ?: return null
@@ -96,7 +98,12 @@ object LanScannerHelper {
                     .redirectErrorStream(true)
                     .start()
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            val exitCode = process.waitFor()
+            val finished = process.waitFor(timeoutSeconds + 2L, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return PingResult(false, -1.0)
+            }
+            val exitCode = process.exitValue()
             val fallbackMs = (System.nanoTime() - startNs) / 1_000_000.0
             if (exitCode == 0) {
                 val parsed =
@@ -204,7 +211,12 @@ object LanScannerHelper {
                     .redirectErrorStream(true)
                     .start()
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            val exitCode = process.waitFor()
+            val finished = process.waitFor(timeoutSeconds + 2L, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return mapOf("ttl" to ttl, "ip" to null, "hostname" to null, "rttMs" to -1.0, "reached" to false)
+            }
+            val exitCode = process.exitValue()
             val fallbackMs = (System.nanoTime() - startNs) / 1_000_000.0
             val lines = output.lines()
             val fromLine =

@@ -40,7 +40,7 @@ class NetworkSpeedModule : Module() {
                 val host = original.url.host.lowercase()
                 val builder = original.newBuilder()
                 // Only attach Cloudflare-specific headers when actually targeting Cloudflare
-                if (host.contains("cloudflare.com")) {
+                if (host == "speed.cloudflare.com" || host.endsWith(".cloudflare.com")) {
                     builder
                         .header("Referer", "https://speed.cloudflare.com/")
                         .header("Origin", "https://speed.cloudflare.com")
@@ -65,9 +65,20 @@ class NetworkSpeedModule : Module() {
                 "onSpeedTestError",
             )
 
+            OnDestroy {
+                cancelActiveTest()
+                executor.shutdownNow()
+            }
+
             Function("startSpeedTest") { downloadUrl: String, uploadUrl: String, isMulti: Boolean ->
+                val dl = downloadUrl.toHttpUrlOrNull()
+                val ul = uploadUrl.toHttpUrlOrNull()
+                if (dl == null || ul == null || dl.scheme != "https" || ul.scheme != "https") {
+                    sendEvent("onSpeedTestError", mapOf("phase" to "unknown", "message" to "Invalid HTTPS speed test endpoint."))
+                    return@Function false
+                }
                 if (!isRunning.compareAndSet(false, true)) return@Function false
-                runSpeedTest(downloadUrl, uploadUrl, isMulti)
+                runSpeedTest(dl.toString(), ul.toString(), isMulti)
                 return@Function true
             }
 
@@ -328,24 +339,26 @@ class NetworkSpeedModule : Module() {
             }
 
             var lastUpdate = System.currentTimeMillis()
+            var smoothedSpeed = 0.0
             while (isRunning.get()) {
                 val now = System.currentTimeMillis()
                 val elapsed = now - startTime
                 if (elapsed >= durationLimit || latch.count == 0L) break
 
-                if (now - lastUpdate > 150) {
-                    val speedMbps = calculateSpeedMbps(totalBytesRead.get(), elapsed)
+                if (now - lastUpdate >= 100) {
+                    val rawSpeed = calculateSpeedMbps(totalBytesRead.get(), elapsed)
+                    smoothedSpeed = if (smoothedSpeed == 0.0) rawSpeed else smoothedSpeed * 0.65 + rawSpeed * 0.35
                     sendEvent(
                         "onSpeedTestProgress",
                         mapOf(
                             "type" to "download",
-                            "speedMbps" to speedMbps,
+                            "speedMbps" to smoothedSpeed,
                             "progress" to (elapsed.toFloat() / durationLimit),
                         ),
                     )
                     lastUpdate = now
                 }
-                Thread.sleep(100)
+                Thread.sleep(60)
             }
 
             downloadExecutor.shutdownNow()
@@ -444,25 +457,27 @@ class NetworkSpeedModule : Module() {
             }
 
             var lastUpdate = System.currentTimeMillis()
+            var smoothedSpeed = 0.0
             while (isRunning.get()) {
                 val now = System.currentTimeMillis()
                 val elapsed = now - overallStartTime
                 if (elapsed >= durationLimit + warmupMs || latch.count == 0L) break
 
                 val mStart = measuredStartMs.get()
-                if (mStart > 0L && now - lastUpdate > 150) {
-                    val speedMbps = calculateSpeedMbps(measuredBytes.get(), now - mStart)
+                if (mStart > 0L && now - lastUpdate >= 100) {
+                    val rawSpeed = calculateSpeedMbps(measuredBytes.get(), now - mStart)
+                    smoothedSpeed = if (smoothedSpeed == 0.0) rawSpeed else smoothedSpeed * 0.65 + rawSpeed * 0.35
                     sendEvent(
                         "onSpeedTestProgress",
                         mapOf(
                             "type" to "upload",
-                            "speedMbps" to speedMbps,
+                            "speedMbps" to smoothedSpeed,
                             "progress" to (elapsed.toFloat() / (durationLimit + warmupMs)).coerceIn(0f, 1f),
                         ),
                     )
                     lastUpdate = now
                 }
-                Thread.sleep(100)
+                Thread.sleep(60)
             }
 
             uploadExecutor.shutdownNow()

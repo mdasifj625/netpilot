@@ -1,9 +1,25 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, Switch, TextInput, TouchableOpacity, Alert, Share } from "react-native";
-import { Link } from "expo-router";
-import { Sliders, Shield, Database, RotateCcw, Share2, Trash2, BookOpen, ChevronRight } from "lucide-react-native";
+import { Link, useFocusEffect } from "expo-router";
+import {
+  Sliders,
+  Shield,
+  Database,
+  RotateCcw,
+  Share2,
+  Trash2,
+  BookOpen,
+  ChevronRight,
+  Server,
+  Info,
+  Wrench,
+  FileJson,
+  Check,
+  Lock,
+} from "lucide-react-native";
 import { useAppStore } from "../store/useAppStore";
 import { clearSpeedTestHistory, fetchSpeedTestHistory, historyToCsv } from "../database/speedHistoryRepo";
+import pkg from "../../package.json";
 
 const POLL_OPTIONS = [
   { label: "2s", value: 2000 },
@@ -12,24 +28,56 @@ const POLL_OPTIONS = [
   { label: "30s", value: 30000 },
 ];
 
+const PING_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9", "cloudflare.com"];
+
 export default function SettingsScreen() {
   const { settings, updateSettings, resetSettings } = useAppStore();
   const [pingInput, setPingInput] = useState(settings.customPingTarget);
   const [dlInput, setDlInput] = useState(settings.customDownloadUrl);
   const [ulInput, setUlInput] = useState(settings.customUploadUrl);
+  const [recordCount, setRecordCount] = useState<number>(0);
+  const [savedNotice, setSavedNotice] = useState<"ping" | "server" | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const savePingTarget = () => {
-    const clean = pingInput.trim() || "1.1.1.1";
+  const flashSaved = (key: "ping" | "server") => {
+    setSavedNotice(key);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setSavedNotice(null), 1800);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
+  const loadCount = useCallback(async () => {
+    try {
+      const rows = await fetchSpeedTestHistory(1000);
+      setRecordCount(rows.length);
+    } catch {
+      setRecordCount(0);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCount();
+    }, [loadCount])
+  );
+
+  const savePingTarget = (override?: string) => {
+    const clean = (override ?? pingInput).trim() || "1.1.1.1";
     updateSettings({ customPingTarget: clean });
     setPingInput(clean);
-    Alert.alert("Saved", `Dashboard ping target set to ${clean}.`);
+    flashSaved("ping");
   };
 
   const saveCustomServer = () => {
     const dl = dlInput.trim();
     const ul = ulInput.trim();
     if ((dl && !/^https:\/\//i.test(dl)) || (ul && !/^https:\/\//i.test(ul))) {
-      Alert.alert("HTTPS Required", "For security, custom endpoints must use https:// (cleartext HTTP is disabled).");
+      Alert.alert("HTTPS Required", "Custom endpoints must start with https:// (cleartext HTTP is disabled).");
       return;
     }
     updateSettings({
@@ -37,35 +85,51 @@ export default function SettingsScreen() {
       customUploadUrl: ul,
       selectedServerId: dl && ul ? "custom" : "cloudflare-auto",
     });
-    Alert.alert("Saved", dl && ul ? "Custom speed test endpoints enabled." : "Reverted to Cloudflare Edge.");
+    flashSaved("server");
+  };
+
+  const revertToCloudflare = () => {
+    setDlInput("");
+    setUlInput("");
+    updateSettings({ customDownloadUrl: "", customUploadUrl: "", selectedServerId: "cloudflare-auto" });
+    flashSaved("server");
   };
 
   const handleExportCsv = async () => {
     try {
-      const rows = await fetchSpeedTestHistory(500);
+      const rows = await fetchSpeedTestHistory(1000);
       if (rows.length === 0) {
         Alert.alert("Nothing to Export", "Run at least one speed test first.");
         return;
       }
-      const csv = historyToCsv(rows);
-      await Share.share({
-        title: "NetPilot Speed Test History (CSV)",
-        message: csv,
-      });
+      await Share.share({ title: "NetPilot Speed History (CSV)", message: historyToCsv(rows) });
     } catch {
       Alert.alert("Export Failed", "Could not share CSV history.");
     }
   };
 
+  const handleExportJson = async () => {
+    try {
+      const rows = await fetchSpeedTestHistory(1000);
+      if (rows.length === 0) {
+        Alert.alert("Nothing to Export", "Run at least one speed test first.");
+        return;
+      }
+      await Share.share({ title: "NetPilot Speed History (JSON)", message: JSON.stringify(rows, null, 2) });
+    } catch {
+      Alert.alert("Export Failed", "Could not share JSON history.");
+    }
+  };
+
   const handleClearData = () => {
-    Alert.alert("Clear Speed History", "Delete all saved speed test records from SQLite?", [
+    Alert.alert("Clear Speed History", `Delete all ${recordCount} saved speed test records?`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Clear All",
         style: "destructive",
         onPress: async () => {
           await clearSpeedTestHistory();
-          Alert.alert("Cleared", "All speed test records removed.");
+          setRecordCount(0);
         },
       },
     ]);
@@ -87,18 +151,59 @@ export default function SettingsScreen() {
     ]);
   };
 
+  const isCustomServer = settings.selectedServerId === "custom";
+
   return (
     <View style={{ flex: 1, backgroundColor: "#020617" }} className="flex-1">
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 18 }}>
-        {/* Diagnostics Preferences */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5" style={{ gap: 16 }}>
-          <View className="flex-row items-center gap-2.5">
-            <Sliders size={18} color="#0ea5e9" />
-            <Text className="text-slate-100 font-bold text-base">Diagnostics & UI</Text>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}>
+        {/* Live Config Summary Strip */}
+        <View className="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-3 flex-row justify-between items-center">
+          <View className="flex-1 items-center">
+            <Text className="text-[9px] font-bold uppercase text-slate-500">Refresh</Text>
+            <Text className="text-xs font-mono font-black text-sky-400 mt-0.5">
+              {settings.pollingIntervalMs / 1000}s
+            </Text>
+          </View>
+          <View className="w-[1px] h-6 bg-slate-800" />
+          <View className="flex-1 items-center">
+            <Text className="text-[9px] font-bold uppercase text-slate-500">Server</Text>
+            <Text className="text-xs font-bold text-indigo-300 mt-0.5">{isCustomServer ? "Custom" : "Edge"}</Text>
+          </View>
+          <View className="w-[1px] h-6 bg-slate-800" />
+          <View className="flex-1 items-center">
+            <Text className="text-[9px] font-bold uppercase text-slate-500">ISP Lookup</Text>
+            <Text
+              className={`text-xs font-bold mt-0.5 ${settings.enableIspLookup ? "text-amber-400" : "text-emerald-400"}`}
+            >
+              {settings.enableIspLookup ? "On" : "Off"}
+            </Text>
+          </View>
+          <View className="w-[1px] h-6 bg-slate-800" />
+          <View className="flex-1 items-center">
+            <Text className="text-[9px] font-bold uppercase text-slate-500">Saved</Text>
+            <Text className="text-xs font-mono font-black text-slate-200 mt-0.5">{recordCount}</Text>
+          </View>
+        </View>
+
+        {/* Telemetry & Controls */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 14 }}>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <View className="p-1.5 rounded-lg bg-sky-500/15 border border-sky-500/25">
+                <Sliders size={14} color="#0ea5e9" />
+              </View>
+              <Text className="text-slate-100 font-bold text-sm">Telemetry & Controls</Text>
+            </View>
+            {savedNotice === "ping" && (
+              <View className="flex-row items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                <Check size={10} color="#10b981" />
+                <Text className="text-[9px] font-bold text-emerald-400 uppercase">Saved</Text>
+              </View>
+            )}
           </View>
 
           <View>
-            <Text className="text-slate-400 text-xs font-semibold mb-2">Dashboard Ping Target (Host or IP)</Text>
+            <Text className="text-slate-400 text-[11px] font-semibold mb-1.5">Dashboard Ping Target</Text>
             <View className="flex-row gap-2">
               <TextInput
                 value={pingInput}
@@ -107,33 +212,50 @@ export default function SettingsScreen() {
                 placeholderTextColor="#475569"
                 autoCapitalize="none"
                 autoCorrect={false}
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-100 font-mono text-xs"
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono text-xs"
               />
               <TouchableOpacity
-                onPress={savePingTarget}
+                onPress={() => savePingTarget()}
                 className="bg-sky-500 active:bg-sky-600 px-4 rounded-xl items-center justify-center"
               >
-                <Text className="text-white font-bold text-xs uppercase">Save</Text>
+                <Text className="text-white font-bold text-[11px] uppercase">Save</Text>
               </TouchableOpacity>
+            </View>
+            <View className="flex-row flex-wrap gap-1.5 mt-2">
+              {PING_PRESETS.map((host) => {
+                const active = settings.customPingTarget === host;
+                return (
+                  <TouchableOpacity
+                    key={host}
+                    onPress={() => savePingTarget(host)}
+                    className={`px-2.5 py-1 rounded-full border ${
+                      active ? "bg-sky-500/20 border-sky-500" : "bg-slate-950 border-slate-800"
+                    }`}
+                  >
+                    <Text className={`text-[10px] font-mono font-bold ${active ? "text-sky-400" : "text-slate-400"}`}>
+                      {host}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
-          <View>
-            <Text className="text-slate-400 text-xs font-semibold mb-2">Telemetry Refresh Interval</Text>
-            <View className="flex-row gap-2">
+          <View className="pt-2 border-t border-slate-800/60">
+            <View className="flex-row justify-between items-center mb-2">
+              <Text className="text-slate-400 text-[11px] font-semibold">Refresh Interval</Text>
+              <Text className="text-[10px] text-slate-500">Lower uses more battery</Text>
+            </View>
+            <View className="flex-row bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
               {POLL_OPTIONS.map((opt) => {
                 const active = settings.pollingIntervalMs === opt.value;
                 return (
                   <TouchableOpacity
                     key={opt.value}
                     onPress={() => updateSettings({ pollingIntervalMs: opt.value })}
-                    className={`flex-1 py-2 rounded-xl border items-center ${
-                      active ? "bg-sky-500/20 border-sky-500" : "bg-slate-950 border-slate-800"
-                    }`}
+                    className={`flex-1 py-2 rounded-lg items-center ${active ? "bg-sky-500" : "bg-transparent"}`}
                   >
-                    <Text className={`text-xs font-bold ${active ? "text-sky-400" : "text-slate-400"}`}>
-                      {opt.label}
-                    </Text>
+                    <Text className={`text-xs font-bold ${active ? "text-white" : "text-slate-400"}`}>{opt.label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -142,8 +264,8 @@ export default function SettingsScreen() {
 
           <View className="flex-row items-center justify-between pt-2 border-t border-slate-800/60">
             <View className="flex-1 pr-4">
-              <Text className="text-slate-200 font-semibold text-sm">Haptic Feedback</Text>
-              <Text className="text-slate-500 text-[11px] mt-0.5">Subtle vibration on speed test milestones.</Text>
+              <Text className="text-slate-200 font-semibold text-xs">Haptic Feedback</Text>
+              <Text className="text-slate-500 text-[10px] mt-0.5">Subtle vibration on speed test milestones.</Text>
             </View>
             <Switch
               value={settings.enableHaptics}
@@ -154,18 +276,80 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Privacy */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5" style={{ gap: 12 }}>
-          <View className="flex-row items-center gap-2.5">
-            <Shield size={18} color="#10b981" />
-            <Text className="text-slate-100 font-bold text-base">Privacy</Text>
+        {/* Speed Test Server */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 10 }}>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <View className="p-1.5 rounded-lg bg-indigo-500/15 border border-indigo-500/25">
+                <Server size={14} color="#818cf8" />
+              </View>
+              <Text className="text-slate-100 font-bold text-sm">Speed Test Server</Text>
+            </View>
+            {savedNotice === "server" ? (
+              <View className="flex-row items-center gap-1 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                <Check size={10} color="#10b981" />
+                <Text className="text-[9px] font-bold text-emerald-400 uppercase">Saved</Text>
+              </View>
+            ) : (
+              <View className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-full">
+                <Text className="text-[9px] font-bold text-indigo-300 uppercase">
+                  {isCustomServer ? "Custom" : "Cloudflare"}
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text className="text-slate-500 text-[10px] leading-relaxed">
+            Optional HTTPS endpoints. Leave blank to use Cloudflare Edge automatically.
+          </Text>
+          <TextInput
+            value={dlInput}
+            onChangeText={setDlInput}
+            placeholder="Download URL (https://...)"
+            placeholderTextColor="#475569"
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono text-[11px]"
+          />
+          <TextInput
+            value={ulInput}
+            onChangeText={setUlInput}
+            placeholder="Upload URL (https://...)"
+            placeholderTextColor="#475569"
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono text-[11px]"
+          />
+          <View className="flex-row gap-2">
+            <TouchableOpacity
+              onPress={saveCustomServer}
+              className="flex-1 bg-indigo-500 active:bg-indigo-600 py-2.5 rounded-xl items-center"
+            >
+              <Text className="text-white font-bold text-xs uppercase tracking-wider">Save Endpoints</Text>
+            </TouchableOpacity>
+            {isCustomServer && (
+              <TouchableOpacity
+                onPress={revertToCloudflare}
+                className="px-3.5 bg-slate-950 border border-slate-700 active:bg-slate-800 py-2.5 rounded-xl items-center justify-center"
+              >
+                <Text className="text-slate-300 font-bold text-[10px] uppercase">Use Default</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* Privacy & Security */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 12 }}>
+          <View className="flex-row items-center gap-2">
+            <View className="p-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/25">
+              <Shield size={14} color="#10b981" />
+            </View>
+            <Text className="text-slate-100 font-bold text-sm">Privacy & Security</Text>
           </View>
           <View className="flex-row items-center justify-between">
             <View className="flex-1 pr-4">
-              <Text className="text-slate-200 font-semibold text-sm">External Public IP / ISP Lookup</Text>
-              <Text className="text-slate-500 text-[11px] mt-0.5 leading-relaxed">
-                Off by default. When enabled, the Speed tab queries api.ipify.org and ipwho.is to display your public IP
-                and ISP name.
+              <Text className="text-slate-200 font-semibold text-xs">Public IP / ISP Lookup</Text>
+              <Text className="text-slate-500 text-[10px] mt-0.5 leading-relaxed">
+                Off by default. Queries api.ipify.org & ipwho.is on the Speed tab only when enabled.
               </Text>
             </View>
             <Switch
@@ -175,89 +359,114 @@ export default function SettingsScreen() {
               thumbColor={settings.enableIspLookup ? "#f8fafc" : "#64748b"}
             />
           </View>
+          <View className="flex-row flex-wrap gap-1.5 pt-2 border-t border-slate-800/60">
+            {["Zero Analytics", "HTTPS Only", "No Cloud Backup"].map((badge) => (
+              <View
+                key={badge}
+                className="flex-row items-center gap-1 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full"
+              >
+                <Lock size={9} color="#10b981" />
+                <Text className="text-[9px] font-bold text-emerald-400">{badge}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
-        {/* Custom Speed Test Server */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5" style={{ gap: 12 }}>
-          <Text className="text-slate-100 font-bold text-base">Custom Speed Test Endpoints</Text>
-          <Text className="text-slate-500 text-[11px] leading-relaxed">
-            Optional HTTPS endpoints. Leave blank to use Cloudflare Edge automatically.
-          </Text>
-          <View>
-            <Text className="text-slate-400 text-[11px] font-semibold mb-1.5">Download URL</Text>
-            <TextInput
-              value={dlInput}
-              onChangeText={setDlInput}
-              placeholder="https://speed.cloudflare.com/__down?bytes=250000000"
-              placeholderTextColor="#475569"
-              autoCapitalize="none"
-              autoCorrect={false}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-100 font-mono text-[11px]"
-            />
-          </View>
-          <View>
-            <Text className="text-slate-400 text-[11px] font-semibold mb-1.5">Upload URL</Text>
-            <TextInput
-              value={ulInput}
-              onChangeText={setUlInput}
-              placeholder="https://speed.cloudflare.com/__up"
-              placeholderTextColor="#475569"
-              autoCapitalize="none"
-              autoCorrect={false}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-slate-100 font-mono text-[11px]"
-            />
-          </View>
-          <TouchableOpacity
-            onPress={saveCustomServer}
-            className="bg-indigo-500 active:bg-indigo-600 py-3 rounded-xl items-center mt-1"
-          >
-            <Text className="text-white font-bold text-xs uppercase tracking-wider">Save Server Endpoints</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Data Management */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5" style={{ gap: 12 }}>
-          <View className="flex-row items-center gap-2.5">
-            <Database size={18} color="#a78bfa" />
-            <Text className="text-slate-100 font-bold text-base">Data Management</Text>
+        {/* Data & Export */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 10 }}>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <View className="p-1.5 rounded-lg bg-violet-500/15 border border-violet-500/25">
+                <Database size={14} color="#a78bfa" />
+              </View>
+              <Text className="text-slate-100 font-bold text-sm">Data & Export</Text>
+            </View>
+            <View className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-full">
+              <Text className="text-[10px] font-mono text-slate-300">{recordCount} saved</Text>
+            </View>
           </View>
 
-          <TouchableOpacity
-            onPress={handleExportCsv}
-            className="flex-row items-center justify-center gap-2 bg-slate-950 border border-slate-700 active:bg-slate-800 py-3 rounded-xl"
-          >
-            <Share2 size={15} color="#38bdf8" />
-            <Text className="text-slate-200 font-bold text-xs uppercase tracking-wider">Export History as CSV</Text>
-          </TouchableOpacity>
+          <View className="flex-row gap-2">
+            <TouchableOpacity
+              onPress={handleExportCsv}
+              className="flex-1 flex-row items-center justify-center gap-1.5 bg-slate-950 border border-slate-700 active:bg-slate-800 py-2.5 rounded-xl"
+            >
+              <Share2 size={14} color="#38bdf8" />
+              <Text className="text-slate-200 font-bold text-[11px] uppercase">Export CSV</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleExportJson}
+              className="flex-1 flex-row items-center justify-center gap-1.5 bg-slate-950 border border-slate-700 active:bg-slate-800 py-2.5 rounded-xl"
+            >
+              <FileJson size={14} color="#a78bfa" />
+              <Text className="text-slate-200 font-bold text-[11px] uppercase">Export JSON</Text>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             onPress={handleClearData}
-            className="flex-row items-center justify-center gap-2 bg-rose-500/10 border border-rose-500/30 active:bg-rose-500/20 py-3 rounded-xl"
+            disabled={recordCount === 0}
+            className={`flex-row items-center justify-center gap-2 border py-2.5 rounded-xl ${
+              recordCount === 0
+                ? "bg-slate-950/40 border-slate-800/50 opacity-40"
+                : "bg-rose-500/10 border-rose-500/30 active:bg-rose-500/20"
+            }`}
           >
-            <Trash2 size={15} color="#f43f5e" />
-            <Text className="text-rose-400 font-bold text-xs uppercase tracking-wider">Clear Speed History</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={handleReset} className="flex-row items-center justify-center gap-2 py-2.5">
-            <RotateCcw size={13} color="#64748b" />
-            <Text className="text-slate-500 font-semibold text-xs">Reset All Settings to Defaults</Text>
+            <Trash2 size={14} color="#f43f5e" />
+            <Text className="text-rose-400 font-bold text-[11px] uppercase">Clear Speed History</Text>
           </TouchableOpacity>
         </View>
 
-        <Link href="/manual" asChild>
-          <TouchableOpacity className="bg-slate-900 border border-sky-500/30 active:bg-slate-800 rounded-3xl p-4 flex-row items-center justify-between">
-            <View className="flex-row items-center gap-3">
-              <View className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/25">
-                <BookOpen size={18} color="#0ea5e9" />
+        {/* Quick Links */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden">
+          <Link href="/tools" asChild>
+            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
+              <View className="flex-row items-center gap-3">
+                <View className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/25">
+                  <Wrench size={15} color="#818cf8" />
+                </View>
+                <View>
+                  <Text className="text-slate-100 font-bold text-xs">Network Tools</Text>
+                  <Text className="text-slate-500 text-[10px]">Ping/Loss, DNS benchmark & Traceroute</Text>
+                </View>
               </View>
-              <View>
-                <Text className="text-slate-100 font-bold text-sm">Open User Manual</Text>
-                <Text className="text-slate-500 text-[11px]">Searchable offline guide for all features</Text>
+              <ChevronRight size={16} color="#64748b" />
+            </TouchableOpacity>
+          </Link>
+          <Link href="/manual" asChild>
+            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
+              <View className="flex-row items-center gap-3">
+                <View className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/25">
+                  <BookOpen size={15} color="#0ea5e9" />
+                </View>
+                <View>
+                  <Text className="text-slate-100 font-bold text-xs">User Manual</Text>
+                  <Text className="text-slate-500 text-[10px]">Offline guide to every feature & band</Text>
+                </View>
               </View>
-            </View>
-            <ChevronRight size={18} color="#38bdf8" />
-          </TouchableOpacity>
-        </Link>
+              <ChevronRight size={16} color="#38bdf8" />
+            </TouchableOpacity>
+          </Link>
+          <Link href="/about" asChild>
+            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between active:bg-slate-800">
+              <View className="flex-row items-center gap-3">
+                <View className="p-2 rounded-xl bg-slate-800 border border-slate-700">
+                  <Info size={15} color="#94a3b8" />
+                </View>
+                <View>
+                  <Text className="text-slate-100 font-bold text-xs">About NetPilot</Text>
+                  <Text className="text-slate-500 text-[10px]">v{pkg.version} • Runtime, privacy & GitHub</Text>
+                </View>
+              </View>
+              <ChevronRight size={16} color="#64748b" />
+            </TouchableOpacity>
+          </Link>
+        </View>
+
+        <TouchableOpacity onPress={handleReset} className="flex-row items-center justify-center gap-1.5 py-2">
+          <RotateCcw size={13} color="#64748b" />
+          <Text className="text-slate-500 font-semibold text-xs">Reset All Settings to Defaults</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );

@@ -20,13 +20,16 @@ import {
   clearSpeedTestHistory,
   deleteSpeedTestById,
   fetchSpeedTestHistory,
+  fetchSpeedTestPage,
   insertSpeedTestRecord,
+  type SpeedHistoryFilter,
 } from "../../database/speedHistoryRepo";
 import { type NetworkHistorySelect } from "../../database/schema";
 import { useAppStore } from "../../store/useAppStore";
 
 export type TestStatus = "idle" | "ping" | "download" | "upload" | "finished" | "error";
-export type HistoryFilter = "all" | "wifi" | "cellular";
+export type HistoryFilter = SpeedHistoryFilter;
+export const HISTORY_PAGE_SIZE = 5;
 
 export const DEFAULT_CLOUDFLARE_DL = "https://speed.cloudflare.com/__down?bytes=250000000";
 export const DEFAULT_CLOUDFLARE_UL = "https://speed.cloudflare.com/__up";
@@ -44,8 +47,13 @@ export function useSpeedViewModel() {
   const [loadedUpPing, setLoadedUpPing] = useState<number | null>(null);
   const [downloadSpeed, setDownloadSpeed] = useState<number>(0);
   const [uploadSpeed, setUploadSpeed] = useState<number>(0);
+  const [chartHistory, setChartHistory] = useState<NetworkHistorySelect[]>([]);
   const [history, setHistory] = useState<NetworkHistorySelect[]>([]);
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
+  const [historyFilter, setHistoryFilterState] = useState<HistoryFilter>("all");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalFilteredCount, setTotalFilteredCount] = useState(0);
+  const [totalHistoryCount, setTotalHistoryCount] = useState(0);
   const [downloadHistory, setDownloadHistory] = useState<number[]>([]);
   const [uploadHistory, setUploadHistory] = useState<number[]>([]);
   const [networkInfo, setNetworkInfo] = useState<{ ip: string; isp: string } | null>(null);
@@ -99,14 +107,46 @@ export function useSpeedViewModel() {
     }
   }, [status, settings.enableHaptics]);
 
-  const loadHistory = useCallback(async () => {
-    try {
-      const list = await fetchSpeedTestHistory(50);
-      setHistory(list);
-    } catch (e) {
-      console.error("Failed to query speed test history:", e);
-    }
-  }, []);
+  const loadHistory = useCallback(
+    async (targetPage?: number, targetFilter?: HistoryFilter) => {
+      const p = targetPage ?? page;
+      const f = targetFilter ?? historyFilter;
+      try {
+        const [pageRes, trendRows, allPage] = await Promise.all([
+          fetchSpeedTestPage({ page: p, pageSize: HISTORY_PAGE_SIZE, filter: f }),
+          fetchSpeedTestHistory(10, f),
+          f === "all" ? null : fetchSpeedTestPage({ page: 1, pageSize: 1, filter: "all" }),
+        ]);
+        setHistory(pageRes.items);
+        setPage(pageRes.page);
+        setTotalPages(pageRes.totalPages);
+        setTotalFilteredCount(pageRes.totalCount);
+        setTotalHistoryCount(allPage ? allPage.totalCount : pageRes.totalCount);
+        setChartHistory(trendRows);
+      } catch (e) {
+        console.error("Failed to query speed test history:", e);
+      }
+    },
+    [page, historyFilter]
+  );
+
+  const setHistoryFilter = useCallback(
+    (next: HistoryFilter) => {
+      setHistoryFilterState(next);
+      setPage(1);
+      loadHistory(1, next);
+    },
+    [loadHistory]
+  );
+
+  const goToPage = useCallback(
+    (nextPage: number) => {
+      const clamped = Math.max(1, Math.min(nextPage, totalPages));
+      setPage(clamped);
+      loadHistory(clamped, historyFilter);
+    },
+    [totalPages, historyFilter, loadHistory]
+  );
 
   const fetchIspInfo = useCallback(async () => {
     if (!settings.enableIspLookup) {
@@ -114,12 +154,16 @@ export function useSpeedViewModel() {
       ispRef.current = null;
       return;
     }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     setIsFetchingIsp(true);
     try {
-      const ipRes = await fetch("https://api.ipify.org?format=json");
+      const ipRes = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+      if (!ipRes.ok) return;
       const ipData = (await ipRes.json()) as { ip?: string };
-      if (!ipData.ip) return;
-      const whoRes = await fetch(`https://ipwho.is/${ipData.ip}`);
+      if (!ipData.ip || !/^[0-9a-fA-F.:]+$/.test(ipData.ip)) return;
+      const whoRes = await fetch(`https://ipwho.is/${encodeURIComponent(ipData.ip)}`, { signal: controller.signal });
+      if (!whoRes.ok) return;
       const data = (await whoRes.json()) as {
         success?: boolean;
         ip?: string;
@@ -133,6 +177,7 @@ export function useSpeedViewModel() {
     } catch (err) {
       console.log("ISP lookup skipped/failed:", err);
     } finally {
+      clearTimeout(timer);
       setIsFetchingIsp(false);
     }
   }, [settings.enableIspLookup]);
@@ -208,12 +253,12 @@ export function useSpeedViewModel() {
           latitude: null,
           longitude: null,
         });
-        await loadHistory();
+        await loadHistory(1, historyFilter);
       } catch (e) {
         console.error("Failed to save speed test history:", e);
       }
     },
-    [loadHistory, activeServerLabel, settings.isMultiConnection]
+    [loadHistory, activeServerLabel, settings.isMultiConnection, historyFilter]
   );
 
   const saveTestResultRef = useRef(saveTestResult);
@@ -303,6 +348,11 @@ export function useSpeedViewModel() {
         onPress: async () => {
           await clearSpeedTestHistory();
           setHistory([]);
+          setChartHistory([]);
+          setPage(1);
+          setTotalPages(1);
+          setTotalFilteredCount(0);
+          setTotalHistoryCount(0);
         },
       },
     ]);
@@ -310,7 +360,8 @@ export function useSpeedViewModel() {
 
   const handleDeleteRecord = async (id: number) => {
     await deleteSpeedTestById(id);
-    setHistory((prev) => prev.filter((item) => item.id !== id));
+    const nextPage = history.length === 1 && page > 1 ? page - 1 : page;
+    await loadHistory(nextPage, historyFilter);
   };
 
   const handleStartTest = () => {
@@ -354,12 +405,6 @@ export function useSpeedViewModel() {
     }
   };
 
-  const filteredHistory = history.filter((item) => {
-    if (historyFilter === "all") return true;
-    const isWifi = item.networkType.toLowerCase().includes("wifi");
-    return historyFilter === "wifi" ? isWifi : !isWifi;
-  });
-
   const currentSpeed = status === "download" ? downloadSpeed : status === "upload" ? uploadSpeed : 0;
 
   return {
@@ -377,8 +422,13 @@ export function useSpeedViewModel() {
     loadedUpPing,
     downloadSpeed,
     uploadSpeed,
-    history: filteredHistory,
-    totalHistoryCount: history.length,
+    history,
+    chartHistory,
+    page,
+    totalPages,
+    goToPage,
+    totalFilteredCount,
+    totalHistoryCount,
     historyFilter,
     setHistoryFilter,
     downloadHistory,

@@ -78,7 +78,7 @@ netpilot/
 ├── scripts/
 │   └── sync-manual.mjs            # Syncs docs/USER_MANUAL.md → src/content/userManual.ts
 ├── plugins/                       # Expo Config Plugins applied during prebuild
-│   ├── withAbiSplits.js           # Universal + 4 ABI APK splits
+│   ├── withAbiSplits.js           # arm64-v8a, armeabi-v7a & universal APK splits
 │   ├── withAndroidDisableLint.js  # Disables slow Gradle lint tasks
 │   ├── withAndroidSecurity.js     # Disables backup & cleartext HTTP traffic
 │   └── withAndroidSigning.js      # Release signing from CI env vars
@@ -158,7 +158,7 @@ All modules live under `modules/<name>/` and expose strict `NativeModule<Events>
 - **Events:** `onPingProgress`, `onPingFinished`, `onSpeedTestProgress`, `onSpeedTestFinished`, `onLoadedLatency`, `onSpeedTestError`.
 
 ### 5. `network-intent` (`NetworkIntent`)
-- **`launchRadioInfo(): boolean` / `launchRadioInfoStatus(): "opened" | "dialer_fallback" | "failed"`** — Tries Samsung, AOSP, ColorOS/Realme, and MediaTek hidden radio activities, with dialer prefill fallback (`*#*#4636#*#*`).
+- **`launchRadioInfoStatus(): "opened" | "dialer_fallback" | "failed"`** — Tries Samsung, AOSP, ColorOS/Realme, and MediaTek hidden radio activities, with dialer prefill fallback (`*#*#4636#*#*`).
 - **`launchMobileNetworkSettings(): boolean`** — Tries operator, data roaming, wireless, then general settings.
 - **`copyToClipboard(text): boolean`** — Copies via Android `ClipboardManager` (`navigator.clipboard` on web).
 

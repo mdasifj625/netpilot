@@ -7,10 +7,12 @@ import {
   evaluateLinkHealth,
   evaluateSpeedRating,
   formatBytes,
+  formatRate,
   getSubnetMask,
   getTargetMax,
   parseWifiSecurity,
   recommendWifiChannels,
+  speedToGaugeRatio,
   UNAVAILABLE_INT,
 } from "../networkMath.ts";
 
@@ -63,10 +65,22 @@ describe("getSubnetMask / formatBytes / getTargetMax", () => {
     assert.equal(getSubnetMask(null), "—");
   });
 
-  it("formats bytes nicely", () => {
+  it("formats bytes and rates with 2 decimals", () => {
     assert.equal(formatBytes(512), "512 B");
-    assert.equal(formatBytes(1024 * 1024 * 2.5), "2.5 MB");
+    assert.equal(formatBytes(1024 * 1024 * 2.5), "2.50 MB");
     assert.equal(formatBytes(null), "—");
+    assert.equal(formatRate(0), "0.00 B/s");
+    assert.equal(formatRate(1536), "1.50 KB/s");
+    assert.equal(formatRate(1024 * 1024 * 12.345), "12.35 MB/s");
+  });
+
+  it("maps non-linear gauge scale monotonically without snapping", () => {
+    assert.equal(speedToGaugeRatio(0), 0);
+    assert.equal(speedToGaugeRatio(1000), 1);
+    assert.ok(speedToGaugeRatio(100) > speedToGaugeRatio(90));
+    assert.ok(speedToGaugeRatio(105) > speedToGaugeRatio(100));
+    assert.ok(speedToGaugeRatio(500) > speedToGaugeRatio(250));
+    assert.equal(speedToGaugeRatio(50), 0.5);
   });
 
   it("scales speedometer max appropriately", () => {

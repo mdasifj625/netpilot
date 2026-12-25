@@ -64,6 +64,7 @@ jobs:
         working-directory: android
         env:
           CI: "true"
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: armeabi-v7a,arm64-v8a
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -99,14 +100,6 @@ jobs:
           [[ -f "$OUTPUT/app-arm64-v8a-release.apk" ]] && \
             cp "$OUTPUT/app-arm64-v8a-release.apk" \
             "$DEST/${APP_NAME}-arm64-v8a-${VERSION}.apk"
-
-          [[ -f "$OUTPUT/app-x86-release.apk" ]] && \
-            cp "$OUTPUT/app-x86-release.apk" \
-            "$DEST/${APP_NAME}-x86-${VERSION}.apk"
-
-          [[ -f "$OUTPUT/app-x86_64-release.apk" ]] && \
-            cp "$OUTPUT/app-x86_64-release.apk" \
-            "$DEST/${APP_NAME}-x86_64-${VERSION}.apk"
 
           ls -lah "$DEST"
 

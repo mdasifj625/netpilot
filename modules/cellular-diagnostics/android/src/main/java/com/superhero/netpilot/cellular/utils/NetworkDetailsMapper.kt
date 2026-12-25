@@ -52,16 +52,16 @@ object NetworkDetailsMapper {
                 if (linkProperties != null) {
                     val ipv4 =
                         linkProperties.linkAddresses.firstOrNull {
-                            it.address.hostAddress != null &&
-                                !it.address.hostAddress!!.contains(":")
+                            val host = it.address.hostAddress
+                            host != null && !host.contains(":")
                         }
                     result["ipAddress"] = ipv4?.address?.hostAddress
                     result["subnetPrefix"] = ipv4?.prefixLength
 
                     val ipv6 =
                         linkProperties.linkAddresses.firstOrNull {
-                            it.address.hostAddress != null &&
-                                it.address.hostAddress!!.contains(":")
+                            val host = it.address.hostAddress
+                            host != null && host.contains(":")
                         }
                     result["ipv6Address"] =
                         ipv6

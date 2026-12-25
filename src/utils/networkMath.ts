@@ -6,6 +6,27 @@ export function cleanMetric(value: number | null | undefined): number | null {
   return value;
 }
 
+export const GAUGE_TICKS = [0, 5, 10, 25, 50, 100, 250, 500, 1000] as const;
+
+/**
+ * Maps Mbps smoothly onto [0, 1] across a fixed non-linear Ookla-style scale
+ * so the needle never snaps backward when crossing 100/200/300 Mbps.
+ */
+export function speedToGaugeRatio(speedMbps: number): number {
+  if (!Number.isFinite(speedMbps) || speedMbps <= 0) return 0;
+  const maxTick = GAUGE_TICKS[GAUGE_TICKS.length - 1];
+  if (speedMbps >= maxTick) return 1;
+  const segments = GAUGE_TICKS.length - 1;
+  for (let i = 0; i < segments; i++) {
+    const lo = GAUGE_TICKS[i];
+    const hi = GAUGE_TICKS[i + 1];
+    if (speedMbps >= lo && speedMbps <= hi) {
+      return (i + (speedMbps - lo) / (hi - lo)) / segments;
+    }
+  }
+  return 0;
+}
+
 export function getTargetMax(currentSpeed: number): number {
   let max = 100;
   while (currentSpeed >= max * 0.9 && max < 1000) {
@@ -24,9 +45,11 @@ export function getSubnetMask(prefix: number | null): string {
   return [mask >>> 24, (mask >> 16) & 255, (mask >> 8) & 255, mask & 255].join(".");
 }
 
-export function formatBytes(bytes: number | null | undefined): string {
+export function formatBytes(bytes: number | null | undefined, decimals?: number): string {
   if (bytes === null || bytes === undefined || bytes < 0 || !Number.isFinite(bytes)) return "—";
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) {
+    return decimals !== undefined ? `${bytes.toFixed(decimals)} B` : `${Math.round(bytes)} B`;
+  }
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let unitIdx = 0;
@@ -34,7 +57,15 @@ export function formatBytes(bytes: number | null | undefined): string {
     value /= 1024;
     unitIdx++;
   }
-  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unitIdx]}`;
+  const digits = decimals !== undefined ? decimals : value >= 100 ? 0 : 2;
+  return `${value.toFixed(digits)} ${units[unitIdx]}`;
+}
+
+export function formatRate(bytesPerSec: number | null | undefined): string {
+  if (bytesPerSec === null || bytesPerSec === undefined || bytesPerSec < 0 || !Number.isFinite(bytesPerSec)) {
+    return "0.00 B/s";
+  }
+  return `${formatBytes(bytesPerSec, 2)}/s`;
 }
 
 export interface WifiSecurityInfo {
@@ -137,8 +168,8 @@ export function evaluateLinkHealth(params: {
   if (activeTransport === "wifi") {
     if (rssi === null && latency === null) {
       return {
-        label: "Gathering Telemetry...",
-        desc: "Monitoring Wi-Fi signal and ping responses.",
+        label: "Gathering Telemetry",
+        desc: "Measuring Wi-Fi & ping...",
         color: "text-slate-400",
         border: "border-slate-800",
         bg: "bg-slate-900/50",
@@ -146,13 +177,22 @@ export function evaluateLinkHealth(params: {
         icon: "info",
       };
     }
-    if ((latency === null || latency < 45) && (rssi === null || rssi >= -58)) {
+    const rssiScore =
+      rssi === null ? 75 : rssi >= -58 ? 100 : rssi >= -68 ? 84 : rssi >= -78 ? 64 : rssi >= -86 ? 40 : 18;
+    const latScore =
+      latency === null ? 75 : latency < 50 ? 100 : latency < 100 ? 84 : latency < 170 ? 64 : latency < 280 ? 40 : 18;
+    const combined = Math.round(rssiScore * 0.55 + latScore * 0.45);
+    const reason =
+      latency !== null && rssi !== null
+        ? `${latency.toFixed(0)} ms • ${rssi} dBm`
+        : latency !== null
+          ? `${latency.toFixed(0)} ms ping`
+          : `${rssi} dBm signal`;
+
+    if (combined >= 82) {
       return {
-        label: "Optimal / Ultra-Low Latency",
-        desc:
-          latency !== null
-            ? `Great Wi-Fi (${rssi ?? "—"} dBm) & ${latency.toFixed(0)} ms ping.`
-            : "Strong Wi-Fi signal.",
+        label: "Optimal",
+        desc: reason,
         color: "text-emerald-400",
         border: "border-emerald-500/30",
         bg: "bg-emerald-500/10",
@@ -160,13 +200,10 @@ export function evaluateLinkHealth(params: {
         icon: "gaming",
       };
     }
-    if ((latency === null || latency < 90) && (rssi === null || rssi >= -72)) {
+    if (combined >= 62) {
       return {
-        label: "Stable / HD Streaming",
-        desc:
-          latency !== null
-            ? `Reliable Wi-Fi (${rssi ?? "—"} dBm) & ${latency.toFixed(0)} ms ping.`
-            : "Reliable Wi-Fi signal.",
+        label: "Good / Stable",
+        desc: reason,
         color: "text-sky-400",
         border: "border-sky-500/30",
         bg: "bg-sky-500/10",
@@ -174,13 +211,10 @@ export function evaluateLinkHealth(params: {
         icon: "streaming",
       };
     }
-    if ((latency === null || latency < 180) && (rssi === null || rssi >= -82)) {
+    if (combined >= 40) {
       return {
-        label: "Fair / Standard Browsing",
-        desc:
-          latency !== null
-            ? `Moderate Wi-Fi (${rssi ?? "—"} dBm) or ${latency.toFixed(0)} ms ping.`
-            : "Fair Wi-Fi signal.",
+        label: "Fair",
+        desc: reason,
         color: "text-amber-400",
         border: "border-amber-500/30",
         bg: "bg-amber-500/10",
@@ -189,11 +223,8 @@ export function evaluateLinkHealth(params: {
       };
     }
     return {
-      label: "Weak Wi-Fi / High Delay",
-      desc:
-        latency !== null
-          ? `High delay (${latency.toFixed(0)} ms) or weak Wi-Fi (${rssi ?? "—"} dBm).`
-          : "Weak Wi-Fi signal.",
+      label: "Weak / High Delay",
+      desc: reason,
       color: "text-rose-400",
       border: "border-rose-500/30",
       bg: "bg-rose-500/10",
@@ -204,8 +235,8 @@ export function evaluateLinkHealth(params: {
 
   if (rsrp === null && latency === null) {
     return {
-      label: "Gathering Telemetry...",
-      desc: "Monitoring wireless bands and ping responses.",
+      label: "Gathering Telemetry",
+      desc: "Monitoring radio & ping...",
       color: "text-slate-400",
       border: "border-slate-800",
       bg: "bg-slate-900/50",
@@ -213,13 +244,22 @@ export function evaluateLinkHealth(params: {
       icon: "info",
     };
   }
-  if ((latency === null || latency < 65) && (rsrp === null || rsrp >= -85)) {
+  const rsrpScore =
+    rsrp === null ? 75 : rsrp >= -85 ? 100 : rsrp >= -98 ? 84 : rsrp >= -110 ? 64 : rsrp >= -118 ? 40 : 18;
+  const cellLatScore =
+    latency === null ? 75 : latency < 75 ? 100 : latency < 140 ? 84 : latency < 230 ? 64 : latency < 350 ? 40 : 18;
+  const cellCombined = Math.round(rsrpScore * 0.55 + cellLatScore * 0.45);
+  const cellReason =
+    latency !== null && rsrp !== null
+      ? `${latency.toFixed(0)} ms • ${rsrp} dBm`
+      : latency !== null
+        ? `${latency.toFixed(0)} ms ping`
+        : `${rsrp} dBm RSRP`;
+
+  if (cellCombined >= 82) {
     return {
-      label: "Optimal / Ultra-Low Latency",
-      desc:
-        latency !== null
-          ? `Smooth latency (${latency.toFixed(0)} ms) and excellent signal.`
-          : "Excellent cellular signal.",
+      label: "Optimal",
+      desc: cellReason,
       color: "text-emerald-400",
       border: "border-emerald-500/30",
       bg: "bg-emerald-500/10",
@@ -227,13 +267,10 @@ export function evaluateLinkHealth(params: {
       icon: "gaming",
     };
   }
-  if ((latency === null || latency < 130) && (rsrp === null || rsrp >= -100)) {
+  if (cellCombined >= 62) {
     return {
-      label: "Stable / HD Streaming",
-      desc:
-        latency !== null
-          ? `Stable connectivity (${latency.toFixed(0)} ms) with reliable signal.`
-          : "Reliable cellular signal.",
+      label: "Good / Stable",
+      desc: cellReason,
       color: "text-sky-400",
       border: "border-sky-500/30",
       bg: "bg-sky-500/10",
@@ -241,10 +278,10 @@ export function evaluateLinkHealth(params: {
       icon: "streaming",
     };
   }
-  if ((latency === null || latency < 250) && (rsrp === null || rsrp >= -115)) {
+  if (cellCombined >= 40) {
     return {
-      label: "Fair / Standard Browsing",
-      desc: latency !== null ? `Moderate latency (${latency.toFixed(0)} ms) or fair signal.` : "Fair signal strength.",
+      label: "Fair",
+      desc: cellReason,
       color: "text-amber-400",
       border: "border-amber-500/30",
       bg: "bg-amber-500/10",
@@ -253,8 +290,8 @@ export function evaluateLinkHealth(params: {
     };
   }
   return {
-    label: "Poor Network Quality / High Delay",
-    desc: latency !== null ? `High delay (${latency.toFixed(0)} ms) or weak signal.` : "Severe cellular attenuation.",
+    label: "Poor Signal / High Delay",
+    desc: cellReason,
     color: "text-rose-400",
     border: "border-rose-500/30",
     bg: "bg-rose-500/10",

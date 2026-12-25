@@ -2863,10 +2863,10 @@ colorette@^1.0.7:
   resolved "https://registry.yarnpkg.com/colorette/-/colorette-1.4.0.tgz#5190fbb87276259a86ad700bff2c6d6faa3fca40"
   integrity sha512-Y2oEozpomLn7Q3HFP7dpww7AtMJplbM9lGZP6RDfHqmbeRjiwRg4n6VM6j4KLmRke85uWEI7JqF17f3pqdRA0g==
 
-colorjs.io@0.6.0-alpha.1:
-  version "0.6.0-alpha.1"
-  resolved "https://registry.yarnpkg.com/colorjs.io/-/colorjs.io-0.6.0-alpha.1.tgz#c1c382d0f4f34ae8b1d82db73a233a69b7c36f98"
-  integrity sha512-c/h/8uAmPydQcriRdX8UTAFHj6SpSHFHBA8LvMikvYWAVApPTwg/pyOXNsGmaCBd6L/EeDlRHSNhTtnIFp/qsg==
+colorjs.io@0.7.0:
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/colorjs.io/-/colorjs.io-0.7.0.tgz#a0bc577d8bddded0a1e1d6bf4116d924123b7352"
+  integrity sha512-JfLy3aZW1Xp2iwSFzGlLn0XSMnIdItH3BmzsXtwHVFEWwVUJIwKBWNzjQq2Tgf3998OY7qW2R6klrlYo8vmEGg==
 
 command-exists@^1.2.8:
   version "1.2.9"
@@ -5474,10 +5474,10 @@ napi-postinstall@^0.3.4:
   resolved "https://registry.yarnpkg.com/napi-postinstall/-/napi-postinstall-0.3.4.tgz#7af256d6588b5f8e952b9190965d6b019653bbb9"
   integrity sha512-PHI5f1O0EP5xJ9gQmFGMS6IZcrVvTjpXjz7Na41gTE7eE2hK11lg04CECCYEEjdc17EV4DO+fkGEtt7TpTaTiQ==
 
-nativewind@^5.0.0-preview.4:
-  version "5.0.0-preview.4"
-  resolved "https://registry.yarnpkg.com/nativewind/-/nativewind-5.0.0-preview.4.tgz#60720e05a3cf5c56acd3ae8015abaad35ef41e05"
-  integrity sha512-eLsFGczxIsWADoD18EbEyt01aWgw4uP1/t/O7JIsp/OEbSgVYVobW97e2DDTOxxiiqSu0RexC1KSo5d7tes9uQ==
+nativewind@5.0.0-rc.2:
+  version "5.0.0-rc.2"
+  resolved "https://registry.yarnpkg.com/nativewind/-/nativewind-5.0.0-rc.2.tgz#474f2afd89401e1d28eaf00f90fbe1352c6b2d79"
+  integrity sha512-hVCTFSkwa5L0FQBgQRFa9CXgxIUxTQ5c2/W9UjZOJeTmHyDCv/BDts8BNEZxsKgJo8DaWiahSZ7606xCkw/qOA==
   dependencies:
     tailwindcss-safe-area "^1.1.0"
 
@@ -6038,14 +6038,14 @@ react-is@^19.1.0:
   resolved "https://registry.yarnpkg.com/react-is/-/react-is-19.2.7.tgz#57668ee86a78574a542b0a539455212b2c086df2"
   integrity sha512-kZFnouyVv7eP/Phmrlo9FK+zcAdriZJvzxXHF1Sl1P377WSGe2G/JxVolhTrB/jeV47lKImhNUsijjHAAbcl/A==
 
-react-native-css@^3.0.7:
-  version "3.0.7"
-  resolved "https://registry.yarnpkg.com/react-native-css/-/react-native-css-3.0.7.tgz#e2e38dc434b57cd1f1b191a1b58a63e84eb5d277"
-  integrity sha512-xsU9T5MleHI/DDmY72A7ZikbkDfDNkMrAEichOJW2bBUMxPzAJPrFk9ys4cXYk4gLFaR11y23EccOJ+JT6Iusw==
+react-native-css@4.0.0-rc.1:
+  version "4.0.0-rc.1"
+  resolved "https://registry.yarnpkg.com/react-native-css/-/react-native-css-4.0.0-rc.1.tgz#ab7326508038a43a3b0d6966b6d05b634e168087"
+  integrity sha512-oEgt+0yJWHg5iwnfbKSTECMRmyNIJ7+EBBo5Dkg43inxduKeINtZ8Zg3lwEm2luaDgSc11vYrHLWAeTzGEQkIw==
   dependencies:
     "@types/debug" "^4.1.12"
     babel-plugin-react-compiler "^19.1.0-rc.2"
-    colorjs.io "0.6.0-alpha.1"
+    colorjs.io "0.7.0"
     comment-json "^4.2.5"
     debug "^4.4.1"
 

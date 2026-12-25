@@ -8,8 +8,8 @@ Everything needed to set up, build, test, debug, and release NetPilot.
 
 - **Node.js `22+`** (required for `yarn test` via Node's built-in test runner)
 - **Yarn `1.22+`**
-- **JDK `17`** (for Android `compileSdk 36` / `targetSdk 36`)
-- **Android SDK** (`platform-tools` / `adb`, `build-tools 36.0.0`, Platform 36)
+- **JDK `17`** (for Android `compileSdk 37` / `targetSdk 37`)
+- **Android SDK** (`platform-tools` / `adb`, `build-tools 37.0.0`, Platform 37)
 - **Android Studio** is optional — VS Code + terminal is sufficient.
 
 ---
@@ -97,12 +97,10 @@ adb logcat *:S CellularDiagnostics:D WifiAnalyzer:D LanScanner:D NetworkSpeed:D 
 Runs on every push and PR to `main`: `yarn install --frozen-lockfile`, `yarn typecheck`, `npx eslint src`, `yarn format:js:check`, `./bin/ktlint "modules/**/*.kt"`, and `yarn test`.
 
 ### Release Pipeline (`.github/workflows/release.yml`)
-Triggered on `v*` tags (or manually via `workflow_dispatch`). `plugins/withAbiSplits.js` emits **5 APKs** with ProGuard/R8 shrinking enabled:
+Triggered on `v*` tags (or manually via `workflow_dispatch`). `plugins/withAbiSplits.js` configures `armeabi-v7a` and `arm64-v8a` only (skipping `x86`/`x86_64` to cut build times in half), emitting **3 APKs** with ProGuard/R8 shrinking enabled:
 - `NetPilot-<version>.apk` (Universal)
 - `NetPilot-armeabi-v7a-<version>.apk`
 - `NetPilot-arm64-v8a-<version>.apk`
-- `NetPilot-x86-<version>.apk`
-- `NetPilot-x86_64-<version>.apk`
 
 ### Release Signing Secrets
 Configure these 4 GitHub Actions secrets for `plugins/withAndroidSigning.js`:
@@ -123,4 +121,4 @@ To generate a fresh keystore locally, run `./generate_keystore.sh`, upload the 4
    ```bash
    git tag v1.4.0 && git push origin v1.4.0
    ```
-5. Verify all 5 APKs attach to the GitHub Release and inspect signatures (`apksigner verify --print-certs <apk>`).
+5. Verify all 3 APKs attach to the GitHub Release and inspect signatures (`apksigner verify --print-certs <apk>`).

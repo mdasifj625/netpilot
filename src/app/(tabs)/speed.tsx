@@ -9,6 +9,8 @@ import {
   Settings,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
   Trash2,
   Activity,
@@ -37,6 +39,11 @@ export default function SpeedScreen() {
     downloadSpeed,
     uploadSpeed,
     history,
+    chartHistory,
+    page,
+    totalPages,
+    goToPage,
+    totalFilteredCount,
     totalHistoryCount,
     historyFilter,
     setHistoryFilter,
@@ -85,7 +92,7 @@ export default function SpeedScreen() {
             </View>
           )}
 
-          <View className="scale-[0.85] -my-4">
+          <View style={{ transform: [{ scale: 0.88 }], marginVertical: -12 }}>
             <Speedometer speed={currentSpeed} />
           </View>
 
@@ -390,72 +397,104 @@ export default function SpeedScreen() {
           </View>
         )}
 
-        <SpeedHistoryChart data={history} />
+        <SpeedHistoryChart data={chartHistory} />
 
         {/* History List */}
         {history.length > 0 && (
           <View style={{ gap: 10 }} className="mb-5">
             <View className="flex-row justify-between items-center px-1">
               <Text className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
-                History ({history.length})
+                History ({totalFilteredCount})
               </Text>
               <TouchableOpacity onPress={clearHistory} className="px-2 py-1">
                 <Text className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">Clear All</Text>
               </TouchableOpacity>
             </View>
-            {history
-              .slice()
-              .reverse()
-              .map((item) => {
-                const timeString =
-                  new Date(item.timestamp).toLocaleDateString([], { month: "short", day: "numeric" }) +
-                  " " +
-                  new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-                return (
-                  <View
-                    key={item.id}
-                    className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex-row items-center justify-between shadow-md"
-                  >
-                    <View className="flex-1 pr-3">
-                      <Text className="text-slate-200 font-bold text-xs" numberOfLines={1}>
-                        {item.carrier || item.networkType}
-                      </Text>
-                      <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
-                        {item.networkType}
-                        {item.band ? ` (${item.band})` : ""} • {timeString}
-                      </Text>
-                    </View>
-
-                    <View className="flex-row gap-3 items-center">
-                      <View className="items-end">
-                        <View className="flex-row items-center gap-1">
-                          <ArrowDown size={11} color="#0ea5e9" />
-                          <Text className="text-slate-200 font-black text-xs font-mono">
-                            {item.download?.toFixed(1) ?? "—"}
-                          </Text>
-                        </View>
-                        <View className="flex-row items-center gap-1 mt-0.5">
-                          <ArrowUp size={11} color="#ec4899" />
-                          <Text className="text-slate-400 font-semibold text-[10px] font-mono">
-                            {item.upload?.toFixed(1) ?? "—"}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {item.ping != null && (
-                        <View className="border-l border-slate-800/80 pl-2.5 items-center min-w-[38px]">
-                          <Text className="text-teal-400 font-black text-xs font-mono">{Math.round(item.ping)}</Text>
-                          <Text className="text-slate-500 text-[7px] uppercase font-bold">ms</Text>
-                        </View>
-                      )}
-
-                      <TouchableOpacity onPress={() => deleteRecord(item.id)} style={{ padding: 4 }}>
-                        <Trash2 size={14} color="#64748b" />
-                      </TouchableOpacity>
-                    </View>
+            {history.map((item) => {
+              const timeString =
+                new Date(item.timestamp).toLocaleDateString([], { month: "short", day: "numeric" }) +
+                " " +
+                new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+              return (
+                <View
+                  key={item.id}
+                  className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex-row items-center justify-between shadow-md"
+                >
+                  <View className="flex-1 pr-3">
+                    <Text className="text-slate-200 font-bold text-xs" numberOfLines={1}>
+                      {item.carrier || item.networkType}
+                    </Text>
+                    <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
+                      {item.networkType}
+                      {item.band ? ` (${item.band})` : ""} • {timeString}
+                    </Text>
                   </View>
-                );
-              })}
+
+                  <View className="flex-row gap-3 items-center">
+                    <View className="items-end">
+                      <View className="flex-row items-center gap-1">
+                        <ArrowDown size={11} color="#0ea5e9" />
+                        <Text className="text-slate-200 font-black text-xs font-mono">
+                          {item.download?.toFixed(1) ?? "—"}
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center gap-1 mt-0.5">
+                        <ArrowUp size={11} color="#ec4899" />
+                        <Text className="text-slate-400 font-semibold text-[10px] font-mono">
+                          {item.upload?.toFixed(1) ?? "—"}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {item.ping != null && (
+                      <View className="border-l border-slate-800/80 pl-2.5 items-center min-w-[38px]">
+                        <Text className="text-teal-400 font-black text-xs font-mono">{Math.round(item.ping)}</Text>
+                        <Text className="text-slate-500 text-[7px] uppercase font-bold">ms</Text>
+                      </View>
+                    )}
+
+                    <TouchableOpacity onPress={() => deleteRecord(item.id)} style={{ padding: 4 }}>
+                      <Trash2 size={14} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <View className="flex-row items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl px-3 py-2 mt-1">
+                <TouchableOpacity
+                  onPress={() => goToPage(page - 1)}
+                  disabled={page <= 1}
+                  className={`flex-row items-center gap-1 px-3 py-1.5 rounded-xl border ${
+                    page <= 1
+                      ? "border-slate-800/50 bg-slate-950/30 opacity-40"
+                      : "border-slate-700 bg-slate-950 active:bg-slate-800"
+                  }`}
+                >
+                  <ChevronLeft size={14} color="#38bdf8" />
+                  <Text className="text-[11px] font-bold text-slate-200">Prev</Text>
+                </TouchableOpacity>
+
+                <Text className="text-[11px] font-mono font-bold text-slate-400">
+                  Page {page} / {totalPages}
+                </Text>
+
+                <TouchableOpacity
+                  onPress={() => goToPage(page + 1)}
+                  disabled={page >= totalPages}
+                  className={`flex-row items-center gap-1 px-3 py-1.5 rounded-xl border ${
+                    page >= totalPages
+                      ? "border-slate-800/50 bg-slate-950/30 opacity-40"
+                      : "border-slate-700 bg-slate-950 active:bg-slate-800"
+                  }`}
+                >
+                  <Text className="text-[11px] font-bold text-slate-200">Next</Text>
+                  <ChevronRight size={14} color="#38bdf8" />
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         )}
       </ScrollView>

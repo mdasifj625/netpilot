@@ -2,7 +2,7 @@ import React from "react";
 import { Tabs, Link } from "expo-router";
 import { Platform, View, Text, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LayoutDashboard, Wifi, Gauge, Wrench, Info, Settings } from "lucide-react-native";
+import { LayoutDashboard, Wifi, Gauge, Info, Settings } from "lucide-react-native";
 import { AppBackground } from "../../components/AppBackground";
 
 export default function TabLayout() {
@@ -105,22 +105,6 @@ export default function TabLayout() {
               </View>
             ),
             tabBarIcon: ({ color, size }) => <Gauge size={size} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="tools"
-          options={{
-            title: "Network Tools",
-            tabBarLabel: "Tools",
-            headerTitle: () => (
-              <View>
-                <Text className="text-slate-50 font-bold text-lg">Network Tools</Text>
-                <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
-                  Ping, DNS & Traceroute
-                </Text>
-              </View>
-            ),
-            tabBarIcon: ({ color, size }) => <Wrench size={size} color={color} />,
           }}
         />
       </Tabs>

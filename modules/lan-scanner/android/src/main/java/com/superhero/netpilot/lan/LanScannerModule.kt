@@ -62,6 +62,12 @@ class LanScannerModule : Module() {
 
             Events("onDeviceFound", "onScanProgress", "onScanFinished")
 
+            OnDestroy {
+                isScanning.set(false)
+                scanExecutor?.shutdownNow()
+                scanExecutor = null
+            }
+
             Function("getSubnetCidr") {
                 return@Function LanScannerHelper.getLocalSubnetRange(context)?.cidr
             }
@@ -91,25 +97,28 @@ class LanScannerModule : Module() {
                 val threadPool = Executors.newFixedThreadPool(6)
                 val latch = CountDownLatch(ports.size)
 
-                for (port in ports) {
-                    threadPool.execute {
-                        try {
-                            Socket().use { socket ->
-                                socket.connect(InetSocketAddress(ip, port), 650)
+                try {
+                    for (port in ports) {
+                        threadPool.execute {
+                            try {
+                                Socket().use { socket ->
+                                    socket.connect(InetSocketAddress(ip, port), 650)
+                                }
+                                synchronized(openPorts) {
+                                    openPorts.add(port)
+                                }
+                            } catch (_: Exception) {
+                                // Closed or filtered
+                            } finally {
+                                latch.countDown()
                             }
-                            synchronized(openPorts) {
-                                openPorts.add(port)
-                            }
-                        } catch (_: Exception) {
-                            // Closed or filtered
-                        } finally {
-                            latch.countDown()
                         }
                     }
-                }
 
-                latch.await(20, TimeUnit.SECONDS)
-                threadPool.shutdownNow()
+                    latch.await(20, TimeUnit.SECONDS)
+                } finally {
+                    threadPool.shutdownNow()
+                }
                 return@AsyncFunction openPorts.sorted()
             }
 
@@ -183,7 +192,8 @@ class LanScannerModule : Module() {
         }
 
     private fun startPingSweep() {
-        Executors.newSingleThreadExecutor().execute {
+        val coordinator = Executors.newSingleThreadExecutor()
+        coordinator.execute {
             val threadPool = Executors.newFixedThreadPool(40)
             scanExecutor = threadPool
             val activeCount = AtomicInteger(0)
@@ -232,6 +242,7 @@ class LanScannerModule : Module() {
                 threadPool.shutdownNow()
                 scanExecutor = null
                 isScanning.set(false)
+                coordinator.shutdown()
             }
         }
     }

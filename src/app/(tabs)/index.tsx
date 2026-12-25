@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, ScrollView, TouchableOpacity, Animated, RefreshControl, Alert, Share } from "react-native";
+import { Link } from "expo-router";
 import * as Device from "expo-device";
 import {
   Shield,
@@ -15,6 +16,7 @@ import {
   Share2,
   ArrowDown,
   ArrowUp,
+  Wrench,
 } from "lucide-react-native";
 import Svg, { Polyline } from "react-native-svg";
 
@@ -22,7 +24,8 @@ import { copyToClipboard, launchRadioInfoStatus, launchMobileNetworkSettings } f
 import { useDashboardViewModel } from "../../features/dashboard/useDashboardViewModel";
 import { WifiLinkCard } from "../../features/dashboard/components/WifiLinkCard";
 import { CellularLinkCard } from "../../features/dashboard/components/CellularLinkCard";
-import { evaluateLinkHealth, formatBytes, getSubnetMask } from "../../utils/networkMath";
+import { evaluateLinkHealth, formatRate } from "../../utils/networkMath";
+import pkg from "../../../package.json";
 
 export default function DashboardScreen() {
   const {
@@ -61,7 +64,7 @@ export default function DashboardScreen() {
 
   const handleCopy = (label: string, value: string) => {
     if (copyToClipboard(value)) {
-      Alert.alert("Copied", `${label} copied: ${value}`);
+      Alert.alert("Copied", `${label}: ${value}`);
     }
   };
 
@@ -77,7 +80,7 @@ export default function DashboardScreen() {
       activeSim
         ? `Cellular: ${activeSim.carrier} (${activeSim.networkType}) | RSRP ${activeSim.rsrp ?? "—"} dBm | Band ${activeSim.band ?? "—"} | PCI ${activeSim.pci ?? "—"}`
         : "Cellular: Unavailable",
-      `IPv4: ${netDetails?.ipAddress || "—"} (/${netDetails?.subnetPrefix ?? "—"})`,
+      `IPv4: ${netDetails?.ipAddress || "—"}${netDetails?.subnetPrefix != null ? `/${netDetails.subnetPrefix}` : ""}`,
       `Gateway: ${netDetails?.gateway || "—"}`,
       `DNS: ${netDetails?.dns || "—"}`,
       `VPN: ${netDetails?.vpnActive ? "Active" : "Inactive"}`,
@@ -94,7 +97,7 @@ export default function DashboardScreen() {
     if (status === "dialer_fallback") {
       Alert.alert(
         "Dialer Opened",
-        "Your OEM blocked direct RadioInfo access. Tap call/finish entering *#*#4636#*#* in the dialer if supported by your device."
+        "Your OEM blocked direct RadioInfo access. Complete *#*#4636#*#* in the dialer if supported."
       );
     } else if (status === "failed") {
       Alert.alert("Unavailable", "Direct radio testing menu is restricted on this device.", [
@@ -104,29 +107,31 @@ export default function DashboardScreen() {
     }
   };
 
-  const renderCopyRow = (label: string, value: string | null | undefined, mono = true, small = false) => (
+  const renderCompactRow = (label: string, value: string | null | undefined, copyValue?: string) => (
     <TouchableOpacity
       disabled={!value}
-      onPress={() => value && handleCopy(label, value)}
-      className="flex-row justify-between items-start border-b border-slate-800/40 pb-2.5"
+      onPress={() => value && handleCopy(label, copyValue ?? value)}
+      className="flex-row justify-between items-center py-2 border-b border-slate-800/40"
     >
-      <Text className="text-slate-400 text-sm mr-4">{label}</Text>
-      <View className="flex-row items-center gap-1.5 flex-shrink-1">
-        <Text
-          className={`text-slate-200 ${mono ? "font-mono" : "font-bold"} ${small ? "text-xs" : "text-sm"} text-right`}
-        >
+      <Text className="text-slate-400 text-xs">{label}</Text>
+      <View className="flex-row items-center gap-1.5 max-w-[68%]">
+        <Text className="text-slate-200 font-mono text-xs text-right" numberOfLines={1}>
           {value || "—"}
         </Text>
-        {!!value && <Copy size={11} color="#475569" />}
+        {!!value && <Copy size={10} color="#475569" />}
       </View>
     </TouchableOpacity>
   );
+
+  const ipv4Display = netDetails?.ipAddress
+    ? `${netDetails.ipAddress}${netDetails.subnetPrefix != null ? `/${netDetails.subnetPrefix}` : ""}`
+    : null;
 
   return (
     <View style={{ flex: 1 }} className="flex-1">
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 28 }}
         className="flex-1"
         refreshControl={
           <RefreshControl
@@ -140,27 +145,23 @@ export default function DashboardScreen() {
       >
         {permissionGranted === false && (
           <Animated.View
-            style={{ transform: [{ translateY: slideAnims[0] }], opacity: fadeAnims[0], gap: 12 }}
-            className="bg-slate-900 border border-amber-500/35 rounded-3xl p-5 mb-5 shadow-lg"
+            style={{ transform: [{ translateY: slideAnims[0] }], opacity: fadeAnims[0], gap: 10 }}
+            className="bg-slate-900 border border-amber-500/35 rounded-2xl p-4 mb-3.5"
           >
-            <View className="flex-row items-center gap-2.5">
-              <AlertTriangle size={20} color="#f59e0b" />
-              <Text className="text-sm font-bold text-amber-200">Precise Location & Phone Access</Text>
+            <View className="flex-row items-center gap-2">
+              <AlertTriangle size={16} color="#f59e0b" />
+              <Text className="text-xs font-bold text-amber-200">Precise Location & Phone Access Required</Text>
             </View>
-            <Text className="text-slate-400 text-xs leading-relaxed">
-              Android requires Precise Location and Phone State permissions to read active Wi-Fi bands and cell tower
-              telemetry. All readings stay strictly on-device.
-            </Text>
             <TouchableOpacity
               onPress={requestPermission}
-              className="bg-amber-500 py-2.5 rounded-xl items-center justify-center active:bg-amber-600 mt-1"
+              className="bg-amber-500 py-2 rounded-xl items-center active:bg-amber-600"
             >
-              <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">Grant Permissions</Text>
+              <Text className="text-slate-950 font-black text-[11px] uppercase tracking-wider">Grant Permissions</Text>
             </TouchableOpacity>
           </Animated.View>
         )}
 
-        {/* Primary Active Link Card */}
+        {/* Primary Active Link */}
         {isWifiConnected && wifiDetails ? (
           <WifiLinkCard
             wifiDetails={wifiDetails}
@@ -185,17 +186,17 @@ export default function DashboardScreen() {
         ) : (
           <Animated.View
             style={{ transform: [{ translateY: slideAnims[0] }], opacity: fadeAnims[0] }}
-            className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 shadow-lg"
+            className="bg-slate-900 border border-slate-800 rounded-3xl p-4 mb-3.5"
           >
-            <View className="flex-row items-center gap-2 mb-2">
-              <Radio size={20} color="#0ea5e9" />
-              <Text className="text-lg font-bold text-slate-100">No Active Link</Text>
+            <View className="flex-row items-center gap-2">
+              <Radio size={16} color="#0ea5e9" />
+              <Text className="text-sm font-bold text-slate-100">No Active Link</Text>
             </View>
-            <Text className="text-slate-400 text-xs">Connect to Wi-Fi or enable cellular data to view telemetry.</Text>
+            <Text className="text-slate-400 text-xs mt-1">Connect to Wi-Fi or enable mobile data.</Text>
           </Animated.View>
         )}
 
-        {/* Secondary Compact Cellular Card when connected to Wi-Fi */}
+        {/* Compact Cellular Card while on Wi-Fi */}
         {isWifiConnected && cellDetails && cellDetails.length > 0 && (
           <CellularLinkCard
             cellDetails={cellDetails}
@@ -212,187 +213,206 @@ export default function DashboardScreen() {
           />
         )}
 
-        {/* Live Device Throughput Strip */}
+        {/* Combined Live Telemetry Bar (Rx / Tx / Ping + Sparkline) */}
         <Animated.View
           style={{ transform: [{ translateY: slideAnims[2] }], opacity: fadeAnims[2] }}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-5 flex-row justify-between items-center"
+          className="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-3 mb-3.5 flex-row items-center justify-between"
         >
-          <View className="flex-1 flex-row items-center gap-2.5">
-            <View className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20">
-              <ArrowDown size={15} color="#0ea5e9" />
+          <View className="flex-1">
+            <View className="flex-row items-center gap-1">
+              <ArrowDown size={11} color="#0ea5e9" />
+              <Text className="text-[9px] font-bold text-slate-500 uppercase">Rx</Text>
             </View>
-            <View>
-              <Text className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Rx Rate</Text>
-              <Text className="text-slate-100 font-mono font-bold text-xs">{formatBytes(throughput.rxBps)}/s</Text>
-            </View>
+            <Text className="text-slate-100 font-mono font-bold text-[11px] mt-0.5">
+              {formatRate(throughput.rxBps)}
+            </Text>
           </View>
-          <View className="w-[1px] h-8 bg-slate-800 mx-2" />
-          <View className="flex-1 flex-row items-center justify-end gap-2.5">
-            <View className="items-end">
-              <Text className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Tx Rate</Text>
-              <Text className="text-slate-100 font-mono font-bold text-xs">{formatBytes(throughput.txBps)}/s</Text>
+
+          <View className="w-[1px] h-7 bg-slate-800 mx-2" />
+
+          <View className="flex-1">
+            <View className="flex-row items-center gap-1">
+              <ArrowUp size={11} color="#ec4899" />
+              <Text className="text-[9px] font-bold text-slate-500 uppercase">Tx</Text>
             </View>
-            <View className="p-2 rounded-xl bg-pink-500/10 border border-pink-500/20">
-              <ArrowUp size={15} color="#ec4899" />
+            <Text className="text-slate-100 font-mono font-bold text-[11px] mt-0.5">
+              {formatRate(throughput.txBps)}
+            </Text>
+          </View>
+
+          <View className="w-[1px] h-7 bg-slate-800 mx-2" />
+
+          <View className="flex-[1.15] items-end">
+            <View className="flex-row items-center gap-1.5">
+              {pingHistory.length >= 2 && (
+                <Svg width="40" height="14" viewBox="0 0 40 14">
+                  <Polyline
+                    fill="none"
+                    stroke="#0ea5e9"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={pingHistory
+                      .map((val, idx) => {
+                        const max = Math.max(...pingHistory, 60);
+                        const min = Math.min(...pingHistory, 5);
+                        const range = max - min || 1;
+                        const x = (idx / (pingHistory.length - 1)) * 40;
+                        const y = 13 - ((val - min) / range) * 11;
+                        return `${x},${y}`;
+                      })
+                      .join(" ")}
+                  />
+                </Svg>
+              )}
+              <Text className="text-[9px] font-bold text-slate-500 uppercase">Ping</Text>
             </View>
+            <Text
+              className={`font-mono font-bold text-[11px] mt-0.5 ${pingLatency !== null ? "text-sky-400" : "text-slate-400"}`}
+            >
+              {pingLatency !== null ? `${pingLatency.toFixed(0)} ms` : "—"}
+            </Text>
           </View>
         </Animated.View>
 
-        {/* Quick Controls */}
-        <Animated.View style={{ transform: [{ translateY: slideAnims[3] }], opacity: fadeAnims[3] }} className="mb-5">
-          <Text className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3 px-1">
-            Quick Controls
-          </Text>
-          <View className="flex-row gap-3">
-            <TouchableOpacity
-              onPress={() => {
-                if (!launchMobileNetworkSettings()) Alert.alert("Error", "Could not open settings.");
-              }}
-              className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-2xl p-3.5 items-center justify-center shadow-md"
-            >
-              <Sliders size={18} color="#0ea5e9" />
-              <Text className="text-[10px] font-bold text-slate-300 mt-1.5 text-center uppercase">Mobile Net</Text>
-            </TouchableOpacity>
+        {/* Compact Quick Action Pills */}
+        <Animated.View
+          style={{ transform: [{ translateY: slideAnims[3] }], opacity: fadeAnims[3] }}
+          className="flex-row gap-2 mb-3.5"
+        >
+          <TouchableOpacity
+            onPress={() => {
+              if (!launchMobileNetworkSettings()) Alert.alert("Error", "Could not open settings.");
+            }}
+            className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-xl py-2.5 items-center justify-center gap-1"
+          >
+            <Sliders size={14} color="#0ea5e9" />
+            <Text className="text-[9px] font-bold text-slate-200 uppercase">Mobile</Text>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleForceBand}
-              className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-2xl p-3.5 items-center justify-center shadow-md"
-            >
-              <Gauge size={18} color="#818cf8" />
-              <Text className="text-[10px] font-bold text-slate-300 mt-1.5 text-center uppercase">Radio Info</Text>
-            </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleForceBand}
+            className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-xl py-2.5 items-center justify-center gap-1"
+          >
+            <Gauge size={14} color="#818cf8" />
+            <Text className="text-[9px] font-bold text-slate-200 uppercase">Radio</Text>
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleShareSnapshot}
-              className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-2xl p-3.5 items-center justify-center shadow-md"
-            >
-              <Share2 size={18} color="#10b981" />
-              <Text className="text-[10px] font-bold text-slate-300 mt-1.5 text-center uppercase">Report</Text>
+          <Link href="/tools" asChild>
+            <TouchableOpacity className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-xl py-2.5 items-center justify-center gap-1">
+              <Wrench size={14} color="#38bdf8" />
+              <Text className="text-[9px] font-bold text-slate-200 uppercase">Tools</Text>
             </TouchableOpacity>
-          </View>
+          </Link>
+
+          <TouchableOpacity
+            onPress={handleShareSnapshot}
+            className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-xl py-2.5 items-center justify-center gap-1"
+          >
+            <Share2 size={14} color="#10b981" />
+            <Text className="text-[9px] font-bold text-slate-200 uppercase">Report</Text>
+          </TouchableOpacity>
         </Animated.View>
 
-        {/* IP Diagnostics */}
+        {/* Compact IP Diagnostics */}
         <Animated.View
           style={{ transform: [{ translateY: slideAnims[4] }], opacity: fadeAnims[4] }}
-          className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 shadow-lg"
+          className="bg-slate-900 border border-slate-800 rounded-3xl px-4 py-3.5 mb-3.5"
         >
-          <View className="flex-row justify-between items-center mb-4">
+          <View className="flex-row justify-between items-center mb-1.5">
             <View className="flex-row items-center gap-2">
-              <Network size={20} color="#818cf8" />
-              <Text className="text-lg font-bold text-slate-100">IP Diagnostics</Text>
+              <Network size={15} color="#818cf8" />
+              <Text className="text-sm font-bold text-slate-100">IP Diagnostics</Text>
             </View>
-            <View
-              className={`px-3 py-1 rounded-full border ${netDetails?.ipAddress ? "bg-emerald-500/10 border-emerald-500/20" : "bg-rose-500/10 border-rose-500/20"}`}
-            >
-              <Text className={`text-xs font-bold ${netDetails?.ipAddress ? "text-emerald-400" : "text-rose-400"}`}>
-                {netDetails?.ipAddress ? (netDetails.isMetered ? "METERED" : "CONNECTED") : "DISCONNECTED"}
-              </Text>
+            <View className="flex-row items-center gap-1.5">
+              {netDetails?.vpnActive && (
+                <View className="flex-row items-center gap-1 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                  <Shield size={10} color="#10b981" />
+                  <Text className="text-[9px] font-bold text-emerald-400">VPN</Text>
+                </View>
+              )}
+              <View
+                className={`px-2 py-0.5 rounded-full border ${
+                  netDetails?.ipAddress
+                    ? "bg-emerald-500/10 border-emerald-500/20"
+                    : "bg-rose-500/10 border-rose-500/20"
+                }`}
+              >
+                <Text
+                  className={`text-[9px] font-bold ${netDetails?.ipAddress ? "text-emerald-400" : "text-rose-400"}`}
+                >
+                  {netDetails?.ipAddress ? (netDetails.isMetered ? "METERED" : "ONLINE") : "OFFLINE"}
+                </Text>
+              </View>
             </View>
           </View>
-          <View style={{ gap: 14 }}>
-            {renderCopyRow("Local IPv4", netDetails?.ipAddress)}
-            {renderCopyRow(
-              "Subnet Mask",
-              netDetails?.subnetPrefix != null
-                ? `${getSubnetMask(netDetails.subnetPrefix)} (/${netDetails.subnetPrefix})`
-                : null
-            )}
-            {renderCopyRow("IPv6 Address", netDetails?.ipv6Address, true, true)}
-            {renderCopyRow("Gateway", netDetails?.gateway)}
-            {renderCopyRow("DNS Servers", netDetails?.dns)}
-            {renderCopyRow("Interface", netDetails?.interfaceName)}
 
-            <View className="flex-row justify-between items-start border-b border-slate-800/40 pb-2.5">
-              <View className="flex-1">
-                <Text className="text-slate-400 text-sm">Ping Latency</Text>
-                <Text className="text-[10px] text-slate-500 mt-0.5">{settings.customPingTarget || "1.1.1.1"}</Text>
-              </View>
-              <View className="flex-row items-center gap-3">
-                {pingHistory.length >= 2 && (
-                  <View className="bg-slate-950/40 border border-slate-800/45 px-1.5 py-1 rounded-xl">
-                    <Svg width="80" height="20" viewBox="0 0 80 20">
-                      <Polyline
-                        fill="none"
-                        stroke="#0ea5e9"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={pingHistory
-                          .map((val, idx) => {
-                            const max = Math.max(...pingHistory, 60);
-                            const min = Math.min(...pingHistory, 5);
-                            const range = max - min || 1;
-                            const x = (idx / (pingHistory.length - 1)) * 80;
-                            const y = 20 - ((val - min) / range) * 16 - 2;
-                            return `${x},${y}`;
-                          })
-                          .join(" ")}
-                      />
-                    </Svg>
-                  </View>
-                )}
-                <Text
-                  className={`font-mono text-sm font-bold ${pingLatency !== null ? "text-sky-400" : "text-slate-400"}`}
-                >
-                  {pingLatency !== null ? `${pingLatency.toFixed(1)} ms` : "—"}
-                </Text>
-              </View>
-            </View>
-
-            <View className="flex-row justify-between items-center">
-              <Text className="text-slate-400 text-sm">VPN Tunnel</Text>
-              <View className="flex-row items-center gap-1.5">
-                <Shield size={14} color={netDetails?.vpnActive ? "#10b981" : "#64748b"} />
-                <Text className={`font-bold text-sm ${netDetails?.vpnActive ? "text-emerald-400" : "text-slate-400"}`}>
-                  {netDetails?.vpnActive ? "Active" : "Inactive"}
-                </Text>
-              </View>
-            </View>
+          {renderCompactRow("IPv4 / CIDR", ipv4Display, netDetails?.ipAddress ?? undefined)}
+          {renderCompactRow("Gateway", netDetails?.gateway)}
+          {renderCompactRow("DNS", netDetails?.dns)}
+          {!!netDetails?.ipv6Address && renderCompactRow("IPv6", netDetails.ipv6Address)}
+          <View className="flex-row justify-between items-center pt-2">
+            <Text className="text-slate-400 text-xs">Interface</Text>
+            <Text className="text-slate-300 font-mono text-xs">{netDetails?.interfaceName || "—"}</Text>
           </View>
         </Animated.View>
 
-        {/* System Hardware */}
+        {/* Compact Collapsible Hardware Info */}
         <Animated.View
           style={{ transform: [{ translateY: slideAnims[5] }], opacity: fadeAnims[5] }}
-          className="bg-slate-900/60 border border-slate-800/60 rounded-3xl mb-5 overflow-hidden"
+          className="bg-slate-900/70 border border-slate-800/70 rounded-2xl overflow-hidden"
         >
           <TouchableOpacity
             onPress={() => setIsSystemExpanded(!isSystemExpanded)}
-            className="p-5 flex-row justify-between items-center bg-slate-900"
+            className="px-4 py-3 flex-row justify-between items-center"
           >
             <View className="flex-row items-center gap-2">
-              <Cpu size={18} color="#a78bfa" />
-              <Text className="text-sm font-bold text-slate-200">Device Hardware Info</Text>
+              <Cpu size={15} color="#a78bfa" />
+              <Text className="text-xs font-bold text-slate-200">
+                {Device.modelName || "Device"} • {netDetails?.supportedAbi || "Hardware"}
+              </Text>
             </View>
-            {isSystemExpanded ? <ChevronUp size={18} color="#64748b" /> : <ChevronDown size={18} color="#64748b" />}
+            {isSystemExpanded ? <ChevronUp size={15} color="#64748b" /> : <ChevronDown size={15} color="#64748b" />}
           </TouchableOpacity>
 
           {isSystemExpanded && (
-            <View className="p-5 pt-2 border-t border-slate-800/40" style={{ gap: 14 }}>
-              {renderCopyRow("Manufacturer", Device.manufacturer || "Unknown", false)}
-              {renderCopyRow("Device Model", Device.modelName || "Unknown", false)}
-              {renderCopyRow("Board / Design", Device.designName || "Unknown", false)}
-              {renderCopyRow(
-                "Hardware Year",
-                Device.deviceYearClass ? String(Device.deviceYearClass) : "Unknown",
-                false
-              )}
-              {renderCopyRow(
-                "Total RAM",
-                Device.totalMemory ? `${(Device.totalMemory / 1024 / 1024 / 1024).toFixed(1)} GB` : "Unknown"
-              )}
-              {renderCopyRow(
-                "OS / Build",
-                `${Device.osName || "Android"} ${Device.osVersion || ""} (${Device.osBuildId || "Unknown"})`,
-                false
-              )}
-              {renderCopyRow("ABI Architecture", netDetails?.supportedAbi || "Unknown", true, true)}
-              <View className="flex-row justify-between items-start">
-                <Text className="text-slate-400 text-sm mr-4">Environment</Text>
-                <Text className="text-slate-200 font-bold text-sm text-right flex-shrink-1">
-                  {Device.isDevice ? "Physical Device" : "Emulator"}
+            <View className="px-4 pb-3.5 pt-2.5 border-t border-slate-800/50 flex-row flex-wrap" style={{ rowGap: 10 }}>
+              <View className="w-1/2 pr-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">Brand / Model</Text>
+                <Text className="text-xs text-slate-200 font-semibold" numberOfLines={1}>
+                  {Device.brand || Device.manufacturer || "—"} {Device.modelName || ""}
                 </Text>
+              </View>
+              <View className="w-1/2 pl-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">OS & API</Text>
+                <Text className="text-xs text-slate-200 font-semibold" numberOfLines={1}>
+                  {Device.osName || "Android"} {Device.osVersion || ""}
+                  {Device.platformApiLevel ? ` (API ${Device.platformApiLevel})` : ""}
+                </Text>
+              </View>
+              <View className="w-1/2 pr-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">Build ID</Text>
+                <Text className="text-xs text-slate-200 font-mono" numberOfLines={1}>
+                  {Device.osBuildId || "—"}
+                </Text>
+              </View>
+              <View className="w-1/2 pl-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">RAM / ABI</Text>
+                <Text className="text-xs text-slate-200 font-mono">
+                  {Device.totalMemory ? `${(Device.totalMemory / 1024 / 1024 / 1024).toFixed(1)} GB` : "—"}
+                  {netDetails?.supportedAbi ? ` • ${netDetails.supportedAbi}` : ""}
+                </Text>
+              </View>
+              <View className="w-1/2 pr-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">Device Type</Text>
+                <Text className="text-xs text-slate-200 font-semibold">
+                  {Device.isDevice ? "Physical" : "Emulator"}
+                  {Device.deviceYearClass ? ` (${Device.deviceYearClass})` : ""}
+                </Text>
+              </View>
+              <View className="w-1/2 pl-2">
+                <Text className="text-[9px] text-slate-500 uppercase font-bold">App Version</Text>
+                <Text className="text-xs text-sky-400 font-mono font-bold">v{pkg.version}</Text>
               </View>
             </View>
           )}

@@ -193,7 +193,7 @@ function renderInline(text: string, baseClass: string) {
     }
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <Text key={idx} className="font-mono text-[11px] text-sky-300 bg-slate-800/90">
+        <Text key={idx} className="font-mono text-[13px] text-sky-300 bg-slate-800/90">
           {` ${part.slice(1, -1)} `}
         </Text>
       );
@@ -215,24 +215,24 @@ function renderInline(text: string, baseClass: string) {
 
 export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case "h1":
             return (
-              <Text key={idx} className="text-2xl font-black text-slate-50 tracking-tight">
+              <Text key={idx} className="text-[26px] leading-8 font-black text-slate-50 tracking-tight">
                 {block.text}
               </Text>
             );
           case "h2":
             return (
-              <Text key={idx} className="text-lg font-black text-slate-100 mt-2">
+              <Text key={idx} className="text-xl leading-7 font-black text-slate-100 mt-2">
                 {block.text}
               </Text>
             );
           case "h3":
             return (
-              <Text key={idx} className="text-xs font-black uppercase tracking-wider text-sky-400 mt-2">
+              <Text key={idx} className="text-[13px] font-black uppercase tracking-wider text-sky-400 mt-3 mb-0.5">
                 {block.text}
               </Text>
             );
@@ -240,36 +240,39 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
             return <View key={idx} className="h-[1px] bg-slate-800/80 my-2" />;
           case "paragraph":
             return (
-              <Text key={idx} className="text-[13px] leading-5 text-slate-300">
-                {renderInline(block.text, "text-[13px] leading-5 text-slate-300")}
+              <Text key={idx} className="text-[15px] leading-6 text-slate-300">
+                {renderInline(block.text, "text-[15px] leading-6 text-slate-300")}
               </Text>
             );
           case "blockquote":
             return (
               <View
                 key={idx}
-                className="bg-sky-500/10 border border-sky-500/25 rounded-2xl p-3.5 flex-row items-start gap-2.5"
+                className="bg-sky-500/10 border border-sky-500/25 rounded-2xl p-4 flex-row items-start gap-3"
               >
-                <Info size={15} color="#38bdf8" style={{ marginTop: 2 }} />
-                <Text className="flex-1 text-xs leading-5 text-sky-100">
-                  {renderInline(block.text, "text-xs leading-5 text-sky-100")}
+                <Info size={17} color="#38bdf8" style={{ marginTop: 3 }} />
+                <Text className="flex-1 text-[14px] leading-6 text-sky-100">
+                  {renderInline(block.text, "text-[14px] leading-6 text-sky-100")}
                 </Text>
               </View>
             );
           case "code":
             return (
-              <View key={idx} className="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
-                <Text className="font-mono text-[11px] leading-5 text-slate-200">{block.text}</Text>
+              <View key={idx} className="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+                <Text className="font-mono text-[13px] leading-6 text-slate-200">{block.text}</Text>
               </View>
             );
           case "ul":
             return (
-              <View key={idx} style={{ gap: 7 }}>
+              <View key={idx} style={{ gap: 10 }}>
                 {block.items.map((item, itemIdx) => (
-                  <View key={itemIdx} className="flex-row items-start gap-2.5 pr-1">
-                    <View className="w-1.5 h-1.5 rounded-full bg-sky-400 mt-2" />
-                    <Text className="flex-1 text-[13px] leading-5 text-slate-300">
-                      {renderInline(item, "text-[13px] leading-5 text-slate-300")}
+                  <View
+                    key={itemIdx}
+                    className="flex-row items-start gap-3 bg-slate-950/45 border border-slate-800/50 rounded-2xl px-3.5 py-3"
+                  >
+                    <View className="w-2 h-2 rounded-full bg-sky-400 mt-2" />
+                    <Text className="flex-1 text-[14px] leading-6 text-slate-300">
+                      {renderInline(item, "text-[14px] leading-6 text-slate-300")}
                     </Text>
                   </View>
                 ))}
@@ -277,14 +280,17 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
             );
           case "ol":
             return (
-              <View key={idx} style={{ gap: 8 }}>
+              <View key={idx} style={{ gap: 10 }}>
                 {block.items.map((item, itemIdx) => (
-                  <View key={itemIdx} className="flex-row items-start gap-2.5 pr-1">
-                    <View className="w-5 h-5 rounded-full bg-sky-500/15 border border-sky-500/30 items-center justify-center mt-0.5">
-                      <Text className="text-[10px] font-black text-sky-400">{itemIdx + 1}</Text>
+                  <View
+                    key={itemIdx}
+                    className="flex-row items-start gap-3 bg-slate-950/45 border border-slate-800/50 rounded-2xl px-3.5 py-3"
+                  >
+                    <View className="w-6 h-6 rounded-full bg-sky-500/15 border border-sky-500/35 items-center justify-center mt-0.5">
+                      <Text className="text-[11px] font-black text-sky-400">{itemIdx + 1}</Text>
                     </View>
-                    <Text className="flex-1 text-[13px] leading-5 text-slate-300">
-                      {renderInline(item, "text-[13px] leading-5 text-slate-300")}
+                    <Text className="flex-1 text-[14px] leading-6 text-slate-300">
+                      {renderInline(item, "text-[14px] leading-6 text-slate-300")}
                     </Text>
                   </View>
                 ))}

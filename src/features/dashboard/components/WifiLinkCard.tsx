@@ -44,90 +44,73 @@ export function WifiLinkCard({ wifiDetails, overallHealth, fadeAnim, slideAnim, 
   return (
     <Animated.View
       style={{ transform: [{ translateY: slideAnim }], opacity: fadeAnim }}
-      className="bg-slate-900 border border-slate-800 rounded-3xl mb-5 shadow-lg relative overflow-hidden"
+      className="bg-slate-900 border border-slate-800 rounded-3xl mb-3.5 shadow-lg overflow-hidden"
     >
-      <View
-        className={`absolute top-0 right-0 w-24 h-24 rounded-full opacity-20 ${wifiDetails.level && wifiDetails.level >= -70 ? "bg-emerald-500" : "bg-amber-500"}`}
-      />
-
-      <View className="p-5">
-        <View className="flex-row justify-between items-center mb-4">
-          <View className="flex-row items-center gap-2">
-            <Wifi size={20} color="#0ea5e9" />
-            <Text className="text-lg font-bold text-slate-100">Active Wi-Fi Link</Text>
-          </View>
-          <View className={`${wifiSignalQuality.bg} ${wifiSignalQuality.border} border px-3 py-1 rounded-full`}>
-            <Text className={`text-xs font-bold ${wifiSignalQuality.color}`}>{wifiSignalQuality.label}</Text>
-          </View>
-        </View>
-        <View className="flex-row items-baseline mb-4">
-          <Text className="text-5xl font-black text-slate-50">{wifiDetails.level ?? "—"}</Text>
-          {wifiDetails.level !== null && (
-            <Text className="text-slate-400 font-semibold text-sm ml-1.5">dBm (RSSI)</Text>
-          )}
-        </View>
-        <View className="gap-4 flex-row flex-wrap border-t border-slate-800/80 pt-4">
-          <View className="w-[47%]">
-            <Text className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">SSID</Text>
-            <Text className="text-slate-200 font-bold text-sm mt-0.5" numberOfLines={1}>
+      <View className="p-4">
+        <View className="flex-row justify-between items-center mb-2.5">
+          <View className="flex-row items-center gap-2 flex-1 pr-2">
+            <Wifi size={16} color="#0ea5e9" />
+            <Text className="text-sm font-bold text-slate-100" numberOfLines={1}>
               {wifiDetails.ssid}
             </Text>
           </View>
-          <View className="w-[47%]">
-            <Text className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Link Speed</Text>
-            <Text className="text-slate-200 font-bold text-sm mt-0.5">
-              {wifiDetails.linkSpeed ? `${wifiDetails.linkSpeed} Mbps` : "—"}
-            </Text>
+          <View className={`${wifiSignalQuality.bg} ${wifiSignalQuality.border} border px-2.5 py-0.5 rounded-full`}>
+            <Text className={`text-[10px] font-bold ${wifiSignalQuality.color}`}>{wifiSignalQuality.label}</Text>
           </View>
-          <View className="w-[47%]">
-            <Text className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Band / Freq</Text>
-            <Text className="text-slate-200 font-bold text-sm mt-0.5">
-              {bandLabel}
-              {wifiDetails.frequency ? ` (${wifiDetails.frequency} MHz)` : ""}
-            </Text>
+        </View>
+
+        <View className="flex-row items-baseline justify-between mb-3">
+          <View className="flex-row items-baseline">
+            <Text className="text-4xl font-black text-slate-50">{wifiDetails.level ?? "—"}</Text>
+            {wifiDetails.level !== null && <Text className="text-slate-400 font-semibold text-xs ml-1">dBm</Text>}
           </View>
-          <TouchableOpacity
-            className="w-[47%]"
-            disabled={!wifiDetails.bssid}
-            onPress={() => wifiDetails.bssid && onCopy("BSSID", wifiDetails.bssid)}
-          >
-            <Text className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">
-              BSSID{vendor ? ` • ${vendor}` : ""}
-            </Text>
-            <View className="flex-row items-center gap-1 mt-0.5">
-              <Text className="text-slate-200 font-mono text-xs" numberOfLines={1}>
-                {wifiDetails.bssid || "—"}
-              </Text>
-              {!!wifiDetails.bssid && <Copy size={11} color="#64748b" />}
+          <View className="flex-row items-center gap-1.5">
+            <View className="bg-sky-500/10 border border-sky-500/25 px-2 py-0.5 rounded-full">
+              <Text className="text-sky-300 text-[10px] font-bold">{bandLabel}</Text>
             </View>
-          </TouchableOpacity>
+            {!!wifiDetails.linkSpeed && (
+              <View className="bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-full">
+                <Text className="text-slate-200 text-[10px] font-mono font-bold">{wifiDetails.linkSpeed} Mbps</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        <View className="flex-row justify-between items-center border-t border-slate-800/70 pt-2.5">
+          <Text className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+            {wifiDetails.frequency ? `${wifiDetails.frequency} MHz` : "—"}
+            {vendor ? ` • ${vendor}` : ""}
+          </Text>
+          {!!wifiDetails.bssid && (
+            <TouchableOpacity
+              onPress={() => onCopy("BSSID", wifiDetails.bssid!)}
+              className="flex-row items-center gap-1"
+            >
+              <Text className="text-slate-400 font-mono text-[10px]">{wifiDetails.bssid}</Text>
+              <Copy size={10} color="#64748b" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
-      <View className={`p-4 border-t border-slate-800/80 ${overallHealth.bg} flex-row items-center gap-3.5`}>
-        <View className={`p-2 rounded-xl ${overallHealth.bg} border border-slate-800/50`}>
-          {overallHealth.icon === "gaming" ? (
-            <Zap size={18} color="#10b981" />
-          ) : overallHealth.icon === "streaming" ? (
-            <Activity size={18} color="#0ea5e9" />
-          ) : overallHealth.icon === "basic" ? (
-            <Globe size={18} color="#f59e0b" />
-          ) : overallHealth.icon === "alert" ? (
-            <AlertTriangle size={18} color="#ef4444" />
-          ) : (
-            <Activity size={18} color="#94a3b8" />
-          )}
-        </View>
-        <View className="flex-1">
-          <Text className={`text-[10px] font-black uppercase tracking-widest ${overallHealth.color}`}>
-            {overallHealth.label}
-          </Text>
-          <Text
-            className={`text-[10px] font-semibold mt-0.5 ${overallHealth.icon === "alert" ? "text-rose-300" : "text-slate-400"}`}
-          >
-            {overallHealth.desc}
-          </Text>
-        </View>
+      <View className={`px-4 py-2.5 border-t border-slate-800/80 ${overallHealth.bg} flex-row items-center gap-2.5`}>
+        {overallHealth.icon === "gaming" ? (
+          <Zap size={14} color="#10b981" />
+        ) : overallHealth.icon === "streaming" ? (
+          <Activity size={14} color="#0ea5e9" />
+        ) : overallHealth.icon === "basic" ? (
+          <Globe size={14} color="#f59e0b" />
+        ) : overallHealth.icon === "alert" ? (
+          <AlertTriangle size={14} color="#ef4444" />
+        ) : (
+          <Activity size={14} color="#94a3b8" />
+        )}
+        <Text className={`text-[10px] font-black uppercase tracking-wider ${overallHealth.color}`}>
+          {overallHealth.label}
+        </Text>
+        <Text className="text-[10px] text-slate-400 flex-1 text-right" numberOfLines={1}>
+          {overallHealth.desc}
+        </Text>
       </View>
     </Animated.View>
   );

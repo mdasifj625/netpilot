@@ -19,10 +19,6 @@ class NetworkIntentModule : Module() {
         ModuleDefinition {
             Name("NetworkIntent")
 
-            Function("launchRadioInfo") {
-                return@Function tryLaunchRadioInfo()
-            }
-
             Function("launchRadioInfoStatus") {
                 return@Function tryLaunchRadioInfoStatus()
             }
@@ -44,8 +40,6 @@ class NetworkIntentModule : Module() {
         } catch (_: Exception) {
             false
         }
-
-    private fun tryLaunchRadioInfo(): Boolean = tryLaunchRadioInfoStatus() == "opened"
 
     private fun tryLaunchRadioInfoStatus(): String {
         val isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)

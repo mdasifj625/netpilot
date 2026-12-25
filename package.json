@@ -1,6 +1,6 @@
 {
   "name": "NetPilot",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "main": "expo-router/entry",
   "dependencies": {
     "drizzle-orm": "^0.45.2",
@@ -16,11 +16,11 @@
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "lucide-react-native": "^1.23.0",
-    "nativewind": "^5.0.0-preview.4",
+    "nativewind": "5.0.0-rc.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-css": "^3.0.7",
+    "react-native-css": "4.0.0-rc.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-mmkv": "^4.3.2",
     "react-native-nitro-modules": "^0.36.1",
@@ -53,9 +53,10 @@
   "scripts": {
     "start": "expo start",
     "dev": "expo start --dev-client",
-    "android": "expo run:android",
+    "android": "ORG_GRADLE_PROJECT_reactNativeArchitectures=arm64-v8a expo run:android",
+    "android:emu": "ORG_GRADLE_PROJECT_reactNativeArchitectures=x86_64 expo run:android",
     "android:release": "expo run:android --variant release",
-    "apk:release": "cd android && ./gradlew assembleRelease",
+    "apk:release": "cd android && ORG_GRADLE_PROJECT_reactNativeArchitectures=armeabi-v7a,arm64-v8a ./gradlew assembleRelease",
     "web": "expo start --web",
     "prebuild": "expo prebuild --platform android --no-install",
     "prebuild:clean": "expo prebuild --platform android --no-install --clean",
@@ -75,7 +76,7 @@
     "verify": "yarn sync:manual:check && yarn lint && yarn format:js:check && yarn test",
     "fix": "yarn sync:manual && yarn lint:js:fix && yarn format",
     "logs": "adb logcat *:S CellularDiagnostics:D WifiAnalyzer:D LanScanner:D NetworkSpeed:D NetPilotIntent:D",
-    "clean": "rm -rf .expo dist android/app/build"
+    "clean": "rm -rf .expo dist android/app/build modules/*/android/build ios"
   },
   "private": true
 }

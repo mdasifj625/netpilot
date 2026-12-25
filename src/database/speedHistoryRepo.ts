@@ -1,7 +1,16 @@
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, like, notLike } from "drizzle-orm";
 import { Platform } from "react-native";
 import { db } from "./db";
 import { networkHistory, type NetworkHistoryInsert, type NetworkHistorySelect } from "./schema";
+
+export type SpeedHistoryFilter = "all" | "wifi" | "cellular";
+
+export interface SpeedHistoryPage {
+  items: NetworkHistorySelect[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+}
 
 let webMockRecords: NetworkHistorySelect[] = [
   {
@@ -54,17 +63,88 @@ export async function insertSpeedTestRecord(record: NetworkHistoryInsert): Promi
   await db.insert(networkHistory).values(record);
 }
 
-export async function fetchSpeedTestHistory(limit = 50): Promise<NetworkHistorySelect[]> {
+export async function fetchSpeedTestHistory(
+  limit = 50,
+  filter: SpeedHistoryFilter = "all"
+): Promise<NetworkHistorySelect[]> {
   if (Platform.OS === "web" || !db) {
-    return [...webMockRecords].slice(-limit);
+    const filtered = webMockRecords.filter((r) => {
+      if (filter === "all") return true;
+      const isWifi = r.networkType.toLowerCase().includes("wifi");
+      return filter === "wifi" ? isWifi : !isWifi;
+    });
+    return filtered.slice(-limit);
   }
+  const whereClause =
+    filter === "wifi"
+      ? and(isNotNull(networkHistory.download), like(networkHistory.networkType, "%WiFi%"))
+      : filter === "cellular"
+        ? and(isNotNull(networkHistory.download), notLike(networkHistory.networkType, "%WiFi%"))
+        : isNotNull(networkHistory.download);
+
   const rows = await db
     .select()
     .from(networkHistory)
-    .where(isNotNull(networkHistory.download))
+    .where(whereClause)
     .orderBy(desc(networkHistory.timestamp))
     .limit(limit);
   return rows.reverse();
+}
+
+export async function fetchSpeedTestPage(params: {
+  page: number;
+  pageSize: number;
+  filter: SpeedHistoryFilter;
+}): Promise<SpeedHistoryPage> {
+  const { pageSize, filter } = params;
+  const safeSize = Math.max(1, pageSize);
+
+  if (Platform.OS === "web" || !db) {
+    const filtered = [...webMockRecords]
+      .filter((r) => {
+        if (filter === "all") return true;
+        const isWifi = r.networkType.toLowerCase().includes("wifi");
+        return filter === "wifi" ? isWifi : !isWifi;
+      })
+      .reverse();
+    const totalCount = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalCount / safeSize));
+    const safePage = Math.max(1, Math.min(params.page, totalPages));
+    const start = (safePage - 1) * safeSize;
+    return {
+      items: filtered.slice(start, start + safeSize),
+      totalCount,
+      page: safePage,
+      totalPages,
+    };
+  }
+
+  const whereClause =
+    filter === "wifi"
+      ? and(isNotNull(networkHistory.download), like(networkHistory.networkType, "%WiFi%"))
+      : filter === "cellular"
+        ? and(isNotNull(networkHistory.download), notLike(networkHistory.networkType, "%WiFi%"))
+        : isNotNull(networkHistory.download);
+
+  const [{ value: totalCount }] = await db.select({ value: count() }).from(networkHistory).where(whereClause);
+  const totalPages = Math.max(1, Math.ceil(totalCount / safeSize));
+  const safePage = Math.max(1, Math.min(params.page, totalPages));
+  const offset = (safePage - 1) * safeSize;
+
+  const items = await db
+    .select()
+    .from(networkHistory)
+    .where(whereClause)
+    .orderBy(desc(networkHistory.timestamp))
+    .limit(safeSize)
+    .offset(offset);
+
+  return {
+    items,
+    totalCount,
+    page: safePage,
+    totalPages,
+  };
 }
 
 export async function deleteSpeedTestById(id: number): Promise<void> {

@@ -3,7 +3,6 @@ import { requireNativeModule } from "expo-modules-core";
 export type RadioInfoStatus = "opened" | "dialer_fallback" | "failed";
 
 interface NativeNetworkIntent {
-  launchRadioInfo(): boolean;
   launchRadioInfoStatus(): RadioInfoStatus;
   launchMobileNetworkSettings(): boolean;
   copyToClipboard(text: string): boolean;
@@ -14,13 +13,6 @@ try {
   NetworkIntent = requireNativeModule<NativeNetworkIntent>("NetworkIntent");
 } catch {
   // Fallback for unsupported platforms (Web / iOS)
-}
-
-export function launchRadioInfo(): boolean {
-  if (NetworkIntent) {
-    return NetworkIntent.launchRadioInfo();
-  }
-  return false;
 }
 
 export function launchRadioInfoStatus(): RadioInfoStatus {

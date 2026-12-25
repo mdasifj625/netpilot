@@ -84,6 +84,16 @@ export const useAppStore = create<AppStore>()(
     {
       name: "netpilot-state",
       storage: createJSONStorage(() => zustandStorage),
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<AppStore> | undefined;
+        return {
+          ...currentState,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(persisted?.settings ?? {}),
+          },
+        };
+      },
     }
   )
 );

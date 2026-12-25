@@ -10,8 +10,10 @@ import android.telephony.CellInfoNr
 import android.telephony.CellInfoWcdma
 import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
+import android.telephony.SignalStrength
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import kotlin.math.abs
 
 object CellularSignalHelper {
     @Volatile
@@ -63,17 +65,17 @@ object CellularSignalHelper {
                 TelephonyManager.NETWORK_TYPE_HSUPA,
                 TelephonyManager.NETWORK_TYPE_HSPAP,
                 TelephonyManager.NETWORK_TYPE_UMTS,
-                -> "3G (HSPA)"
+                -> "3G"
                 TelephonyManager.NETWORK_TYPE_GPRS,
                 TelephonyManager.NETWORK_TYPE_EDGE,
                 TelephonyManager.NETWORK_TYPE_GSM,
                 -> "2G"
-                TelephonyManager.NETWORK_TYPE_IWLAN -> "Wi-Fi Calling"
+                TelephonyManager.NETWORK_TYPE_IWLAN -> "Wi-Fi Call"
                 TelephonyManager.NETWORK_TYPE_UNKNOWN -> "Unknown"
-                else -> "Unknown (${telephonyManager.dataNetworkType})"
+                else -> "Unknown"
             }
         } catch (_: SecurityException) {
-            "Permission Denied"
+            "Denied"
         }
 
     fun getLteBand(earfcn: Int): Int? =
@@ -138,6 +140,99 @@ object CellularSignalHelper {
             else -> null
         }
 
+    private fun extractCellPlmnCandidates(cell: CellInfo): Set<String> {
+        val out = mutableSetOf<String>()
+        try {
+            when (cell) {
+                is CellInfoLte -> {
+                    val id = cell.cellIdentity
+                    normalizePlmn(id.mccString, id.mncString)?.let { out.add(it) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        id.additionalPlmns.forEach { normalizeRawPlmn(it)?.let(out::add) }
+                    }
+                }
+                is CellInfoNr -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val id = cell.cellIdentity as? CellIdentityNr
+                        if (id != null) {
+                            normalizePlmn(id.mccString, id.mncString)?.let { out.add(it) }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                id.additionalPlmns.forEach { normalizeRawPlmn(it)?.let(out::add) }
+                            }
+                        }
+                    }
+                }
+                is CellInfoWcdma -> normalizePlmn(cell.cellIdentity.mccString, cell.cellIdentity.mncString)?.let { out.add(it) }
+                is CellInfoGsm -> normalizePlmn(cell.cellIdentity.mccString, cell.cellIdentity.mncString)?.let { out.add(it) }
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun normalizePlmn(
+        mcc: String?,
+        mnc: String?,
+    ): String? {
+        val mccNum = mcc?.trim()?.toIntOrNull() ?: return null
+        val mncNum = mnc?.trim()?.toIntOrNull() ?: return null
+        return "$mccNum-$mncNum"
+    }
+
+    private fun normalizeRawPlmn(plmn: String?): String? {
+        if (plmn.isNullOrBlank() || plmn.length < 5) return null
+        return normalizePlmn(plmn.substring(0, 3), plmn.substring(3))
+    }
+
+    private fun cellRadioTech(cell: CellInfo): String =
+        when (cell) {
+            is CellInfoLte -> "LTE"
+            is CellInfoNr -> "NR"
+            is CellInfoWcdma -> "WCDMA"
+            is CellInfoGsm -> "GSM"
+            else -> "UNKNOWN"
+        }
+
+    private fun extractPrimaryRsrp(cell: CellInfo): Int? =
+        try {
+            when (cell) {
+                is CellInfoLte -> cleanInt(cell.cellSignalStrength.rsrp)
+                is CellInfoNr ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val sig = cell.cellSignalStrength as CellSignalStrengthNr
+                        cleanInt(sig.ssRsrp) ?: cleanInt(sig.csiRsrp) ?: cleanInt(sig.dbm)
+                    } else {
+                        null
+                    }
+                is CellInfoWcdma -> cleanInt(cell.cellSignalStrength.dbm)
+                is CellInfoGsm -> cleanInt(cell.cellSignalStrength.dbm)
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun extractSignalStrengthRsrp(ss: SignalStrength?): Int? {
+        if (ss == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            for (s in ss.cellSignalStrengths) {
+                when (s) {
+                    is CellSignalStrengthNr -> {
+                        val v = cleanInt(s.ssRsrp) ?: cleanInt(s.csiRsrp)
+                        if (v != null) return v
+                    }
+                    is CellSignalStrengthLte -> {
+                        val v = cleanInt(s.rsrp)
+                        if (v != null) return v
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun getDetailsMap(
         context: Context,
         telephonyManager: TelephonyManager,
@@ -161,53 +256,73 @@ object CellularSignalHelper {
                         }
                     val usedCgis = mutableSetOf<String>()
 
+                    // Gather candidates per subscription first
                     for (subInfo in sortedSubs) {
                         val tmForSub = telephonyManager.createForSubscriptionId(subInfo.subscriptionId)
-                        val subMcc =
+                        val simPlmn =
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                subInfo.mccString
+                                normalizePlmn(subInfo.mccString, subInfo.mncString)
                             } else {
                                 @Suppress("DEPRECATION")
-                                subInfo.mcc.toString().padStart(3, '0')
+                                normalizePlmn(subInfo.mcc.toString(), subInfo.mnc.toString())
                             }
-                        val subMnc =
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                subInfo.mncString
-                            } else {
-                                @Suppress("DEPRECATION")
-                                subInfo.mnc.toString().padStart(2, '0')
-                            }
+                        val servingPlmn = normalizeRawPlmn(tmForSub.networkOperator)
+                        val targetPlmns = setOfNotNull(servingPlmn, simPlmn)
 
-                        var matchedCell: CellInfo? = null
                         val subCells =
                             try {
                                 tmForSub.allCellInfo ?: emptyList()
                             } catch (_: Exception) {
                                 emptyList()
                             }
-
-                        matchedCell =
-                            subCells.find {
-                                it.isRegistered &&
-                                    matchesMccMnc(it, subMcc, subMnc) &&
-                                    (extractCgi(it) == null || extractCgi(it) !in usedCgis)
+                        val combinedPool =
+                            (subCells + globalCells).filter { cell ->
+                                cell.isRegistered && (extractCgi(cell) == null || extractCgi(cell) !in usedCgis)
                             }
 
-                        if (matchedCell == null) {
-                            matchedCell =
-                                globalCells.find {
-                                    it.isRegistered &&
-                                        matchesMccMnc(it, subMcc, subMnc) &&
-                                        (extractCgi(it) == null || extractCgi(it) !in usedCgis)
-                                }
-                        }
-
-                        // Only allow blind fallback when there is strictly 1 active SIM to avoid cross-SIM contamination
-                        if (matchedCell == null && sortedSubs.size == 1) {
-                            matchedCell = globalCells.find { it.isRegistered }
-                        }
-
                         val baseType = getNetworkTypeName(tmForSub)
+                        val expectedTech =
+                            when (baseType) {
+                                "5G" -> "NR"
+                                "LTE" -> "LTE"
+                                "3G" -> "WCDMA"
+                                "2G" -> "GSM"
+                                else -> null
+                            }
+
+                        val signalStrength =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tmForSub.signalStrength else null
+                        val ssRsrp = extractSignalStrengthRsrp(signalStrength)
+
+                        // Match hierarchy:
+                        // 1. Serving or Home PLMN match (handles leading zeros + additionalPlmns + roaming/MVNO)
+                        var matchedCell =
+                            combinedPool.find { cell ->
+                                extractCellPlmnCandidates(cell).any { it in targetPlmns }
+                            }
+
+                        // 2. Radio tech match if PLMN didn't match (e.g. OEM hides MCC/MNC on SIM 1 or SIM 2)
+                        if (matchedCell == null && expectedTech != null) {
+                            matchedCell = combinedPool.find { cellRadioTech(it) == expectedTech }
+                        }
+
+                        // 3. RSRP proximity match against this SIM's SignalStrength
+                        if (matchedCell == null && ssRsrp != null) {
+                            matchedCell =
+                                combinedPool
+                                    .mapNotNull { cell ->
+                                        val r = extractPrimaryRsrp(cell)
+                                        if (r != null) cell to abs(r - ssRsrp) else null
+                                    }.filter { it.second <= 8 }
+                                    .minByOrNull { it.second }
+                                    ?.first
+                        }
+
+                        // 4. Single-SIM fallback
+                        if (matchedCell == null && sortedSubs.size == 1) {
+                            matchedCell = combinedPool.firstOrNull()
+                        }
+
                         val result =
                             mutableMapOf<String, Any?>(
                                 "carrier" to (
@@ -216,7 +331,7 @@ object CellularSignalHelper {
                                         ?: "Unknown"
                                 ),
                                 "networkType" to baseType,
-                                "radioTech" to "UNKNOWN",
+                                "radioTech" to (expectedTech ?: "UNKNOWN"),
                                 "rsrp" to null,
                                 "rsrq" to null,
                                 "rssi" to null,
@@ -238,24 +353,20 @@ object CellularSignalHelper {
                             populateResultFromCellInfo(result, matchedCell)
                         }
 
-                        // Fill missing signal metrics only (never overwrite valid CellInfo readings)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            val signalStrength = tmForSub.signalStrength
-                            if (signalStrength != null) {
-                                val hasNrNeighbor =
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                        signalStrength.cellSignalStrengths.any { it is CellSignalStrengthNr }
-                                    } else {
-                                        false
-                                    }
-                                if (result["radioTech"] == "LTE" && hasNrNeighbor) {
-                                    result["isNrNsa"] = true
-                                    result["networkType"] = "5G NSA"
-                                } else if (result["radioTech"] == "NR") {
-                                    result["networkType"] = "5G SA"
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && signalStrength != null) {
+                            val hasNrNeighbor =
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    signalStrength.cellSignalStrengths.any { it is CellSignalStrengthNr }
+                                } else {
+                                    false
                                 }
-                                applySignalStrengthFallback(result, signalStrength)
+                            if (result["radioTech"] == "LTE" && hasNrNeighbor) {
+                                result["isNrNsa"] = true
+                                result["networkType"] = "5G NSA"
+                            } else if (result["radioTech"] == "NR") {
+                                result["networkType"] = "5G SA"
                             }
+                            applySignalStrengthFallback(result, signalStrength)
                         }
 
                         results.add(result)
@@ -358,32 +469,6 @@ object CellularSignalHelper {
             null
         }
 
-    private fun matchesMccMnc(
-        cell: CellInfo,
-        subMcc: String?,
-        subMnc: String?,
-    ): Boolean {
-        if (subMcc == null || subMnc == null) return false
-        return try {
-            when (cell) {
-                is CellInfoLte -> cell.cellIdentity.mccString == subMcc && cell.cellIdentity.mncString == subMnc
-                is CellInfoNr -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        val id = cell.cellIdentity as? CellIdentityNr
-                        id != null && id.mccString == subMcc && id.mncString == subMnc
-                    } else {
-                        false
-                    }
-                }
-                is CellInfoWcdma -> cell.cellIdentity.mccString == subMcc && cell.cellIdentity.mncString == subMnc
-                is CellInfoGsm -> cell.cellIdentity.mccString == subMcc && cell.cellIdentity.mncString == subMnc
-                else -> false
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     private fun populateResultFromCellInfo(
         result: MutableMap<String, Any?>,
         cellInfo: CellInfo,
@@ -414,7 +499,11 @@ object CellularSignalHelper {
                         bandLte = earfcn?.let { getLteBand(it) }
                     }
                     result["band"] = cleanInt(bandLte ?: Int.MAX_VALUE)
-                    result["cgi"] = "${identity.mccString}-${identity.mncString}-${identity.tac}-${identity.ci}"
+                    val ci = cleanInt(identity.ci)
+                    val tac = cleanInt(identity.tac)
+                    if (ci != null && tac != null) {
+                        result["cgi"] = "${identity.mccString ?: "?"}-${identity.mncString ?: "?"}-$tac-$ci"
+                    }
                 }
                 is CellInfoNr -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -424,7 +513,7 @@ object CellularSignalHelper {
                         result["rsrp"] = cleanInt(signal.ssRsrp) ?: cleanInt(signal.csiRsrp) ?: cleanInt(signal.dbm)
                         result["rsrq"] = cleanInt(signal.ssRsrq) ?: cleanInt(signal.csiRsrq)
                         result["sinr"] = cleanInt(signal.ssSinr) ?: cleanInt(signal.csiSinr)
-                        result["rssi"] = null // NR does not report RSSI natively
+                        result["rssi"] = null
                         result["pci"] = cleanInt(identity.pci)
                         result["tac"] = cleanInt(identity.tac)
                         result["cid"] = cleanLong(identity.nci)
@@ -440,7 +529,11 @@ object CellularSignalHelper {
                             bandNr = nrarfcn?.let { getNrBand(it) }
                         }
                         result["band"] = cleanInt(bandNr ?: Int.MAX_VALUE)
-                        result["cgi"] = "${identity.mccString}-${identity.mncString}-${identity.tac}-${identity.nci}"
+                        val nci = cleanLong(identity.nci)
+                        val tac = cleanInt(identity.tac)
+                        if (nci != null && tac != null) {
+                            result["cgi"] = "${identity.mccString ?: "?"}-${identity.mncString ?: "?"}-$tac-$nci"
+                        }
                     }
                 }
                 is CellInfoWcdma -> {
@@ -468,7 +561,7 @@ object CellularSignalHelper {
 
     private fun applySignalStrengthFallback(
         result: MutableMap<String, Any?>,
-        signalStrength: android.telephony.SignalStrength,
+        signalStrength: SignalStrength,
     ) {
         try {
             val strengths = signalStrength.cellSignalStrengths
