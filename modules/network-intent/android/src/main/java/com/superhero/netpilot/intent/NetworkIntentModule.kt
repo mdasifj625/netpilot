@@ -1,8 +1,13 @@
 package com.superhero.netpilot.intent
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -18,23 +23,32 @@ class NetworkIntentModule : Module() {
                 return@Function tryLaunchRadioInfo()
             }
 
+            Function("launchRadioInfoStatus") {
+                return@Function tryLaunchRadioInfoStatus()
+            }
+
             Function("launchMobileNetworkSettings") {
                 return@Function tryLaunchMobileNetworkSettings()
             }
 
-            Function("launchSamsungBandSelection") {
-                return@Function tryLaunchSamsungBandSelection()
+            Function("copyToClipboard") { text: String ->
+                return@Function copyText(text)
             }
         }
 
-    private fun tryLaunchRadioInfo(): Boolean {
-        android.util.Log.d("NetPilotIntent", "tryLaunchRadioInfo starting fallback chain")
+    private fun copyText(text: String): Boolean =
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("NetPilot", text))
+            true
+        } catch (_: Exception) {
+            false
+        }
 
-        val isSamsung =
-            android.os.Build.MANUFACTURER
-                .equals("samsung", ignoreCase = true)
-        android.util.Log.d("NetPilotIntent", "Device manufacturer is: ${android.os.Build.MANUFACTURER} (isSamsung: $isSamsung)")
+    private fun tryLaunchRadioInfo(): Boolean = tryLaunchRadioInfoStatus() == "opened"
 
+    private fun tryLaunchRadioInfoStatus(): String {
+        val isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
         val intents = mutableListOf<Pair<String, Intent>>()
 
         val samsungIntents =
@@ -56,31 +70,26 @@ class NetworkIntentModule : Module() {
 
         val standardIntents =
             listOf(
-                // 0. Android 11+ RadioInfo in com.android.phone package
                 "Android 11+ RadioInfo (com.android.phone)" to
                     Intent(Intent.ACTION_MAIN).apply {
                         setClassName("com.android.phone", "com.android.phone.settings.RadioInfo")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },
-                // 1. Standard Testing Settings (very common fallback)
                 "Standard TestingSettings" to
                     Intent().apply {
                         setClassName("com.android.settings", "com.android.settings.TestingSettings")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },
-                // 2. Standard Testing Settings Alias
                 "TestingSettingsActivity Alias" to
                     Intent().apply {
                         setClassName("com.android.settings", "com.android.settings.Settings\$TestingSettingsActivity")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },
-                // 3. Direct RadioInfo Settings (default for Android < 11)
                 "RadioInfo Direct (com.android.settings)" to
                     Intent(Intent.ACTION_MAIN).apply {
                         setClassName("com.android.settings", "com.android.settings.RadioInfo")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },
-                // 4. Oppo/OnePlus/Realme (ColorOS/RealmeUI) Engineer Mode
                 "Oppo EngineMode" to
                     Intent().apply {
                         setClassName("com.oplus.engineermode", "com.oplus.engineermode.EngineMode")
@@ -91,7 +100,6 @@ class NetworkIntentModule : Module() {
                         setClassName("com.android.engineeringmode", "com.android.engineeringmode.EngineeringMode")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },
-                // 5. MediaTek Specific Engineer Mode
                 "MTK CellConnEM" to
                     Intent().apply {
                         setClassName("com.mediatek.engineermode", "com.mediatek.engineermode.CellConnEM.CellConnEM")
@@ -114,77 +122,46 @@ class NetworkIntentModule : Module() {
 
         for ((name, intent) in intents) {
             try {
-                android.util.Log.d("NetPilotIntent", "Attempting to launch: $name")
                 context.startActivity(intent)
-                android.util.Log.d("NetPilotIntent", "Successfully launched: $name")
-                return true
+                Log.d("NetPilotIntent", "Launched: $name")
+                return "opened"
             } catch (e: Exception) {
-                android.util.Log.w("NetPilotIntent", "Failed to launch $name: ${e.message}")
+                Log.w("NetPilotIntent", "Failed $name: ${e.message}")
             }
         }
 
-        // 6. Fallback to dialer populated with the secret code
         try {
-            android.util.Log.d("NetPilotIntent", "Attempting dialer fallback prefill")
-            val encodedCode = android.net.Uri.encode("*#*#4636#*#*")
+            val encodedCode = Uri.encode("*#*#4636#*#*")
             val dialIntent =
-                Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$encodedCode")).apply {
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$encodedCode")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             context.startActivity(dialIntent)
-            android.util.Log.d("NetPilotIntent", "Successfully opened dialer fallback")
-            return true
+            return "dialer_fallback"
         } catch (e: Exception) {
-            android.util.Log.e("NetPilotIntent", "Failed dialer fallback: ${e.message}", e)
+            Log.e("NetPilotIntent", "Dialer fallback failed: ${e.message}")
         }
 
-        android.util.Log.e("NetPilotIntent", "All RadioInfo fallbacks failed!")
-        return false
+        return "failed"
     }
 
     private fun tryLaunchMobileNetworkSettings(): Boolean {
-        val intent =
-            Intent(Settings.ACTION_DATA_ROAMING_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            val generalIntent =
-                Intent(Settings.ACTION_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
+        val actions =
+            listOf(
+                Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+                Settings.ACTION_DATA_ROAMING_SETTINGS,
+                Settings.ACTION_WIRELESS_SETTINGS,
+                Settings.ACTION_SETTINGS,
+            )
+        for (action in actions) {
             try {
-                context.startActivity(generalIntent)
-                true
-            } catch (ex: Exception) {
-                false
+                val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                context.startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // Try next fallback action
             }
         }
-    }
-
-    private fun tryLaunchSamsungBandSelection(): Boolean {
-        val intent =
-            Intent().apply {
-                setClassName("com.samsung.android.app.telephonyui", "com.samsung.android.app.telephonyui.hiddennetworksetting.MainActivity")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            val fallbackIntent =
-                Intent().apply {
-                    setClassName("com.samsung.android.app.telephonyui", "com.samsung.android.app.telephonyui.BandSelection")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            try {
-                context.startActivity(fallbackIntent)
-                true
-            } catch (ex: Exception) {
-                false
-            }
-        }
+        return false
     }
 }

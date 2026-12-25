@@ -1,12 +1,10 @@
 import { create } from "zustand";
 import { persist, StateStorage, createJSONStorage } from "zustand/middleware";
 import { Platform } from "react-native";
-
 import { createMMKV } from "react-native-mmkv";
 
-// Web Mock for MMKV utilizing standard browser localStorage
 class WebMMKV {
-  private memoryStore: { [key: string]: string } = {};
+  private memoryStore: Record<string, string> = {};
 
   set(key: string, value: string | number | boolean | Uint8Array) {
     if (typeof window !== "undefined" && window.localStorage) {
@@ -33,33 +31,25 @@ class WebMMKV {
   }
 }
 
-// Initialize platform-specific storage instance
 export const appStorage = Platform.OS === "web" ? new WebMMKV() : createMMKV({ id: "netpilot-settings" });
 
-// Create a custom storage wrapper for Zustand persistence middleware
 const zustandStorage: StateStorage = {
   setItem: (name, value) => {
     appStorage.set(name, value);
   },
-  getItem: (name) => {
-    const value = appStorage.getString(name);
-    return value ?? null;
-  },
+  getItem: (name) => appStorage.getString(name) ?? null,
   removeItem: (name) => {
     appStorage.remove(name);
   },
 };
 
-interface AppSettings {
-  backgroundTrackingEnabled: boolean;
-  powerSaverEnabled: boolean;
-  pingIntervalMs: number;
-  weakSignalThresholdDbm: number;
-  slowSpeedThresholdMbps: number;
-  isDarkTheme: boolean;
+export interface AppSettings {
+  pollingIntervalMs: number;
+  enableHaptics: boolean;
+  enableIspLookup: boolean;
+  customPingTarget: string;
   customDownloadUrl: string;
   customUploadUrl: string;
-  customPingTarget: string;
   selectedServerId: string;
   isMultiConnection: boolean;
 }
@@ -70,16 +60,13 @@ interface AppStore {
   resetSettings: () => void;
 }
 
-const DEFAULT_SETTINGS: AppSettings = {
-  backgroundTrackingEnabled: false,
-  powerSaverEnabled: false,
-  pingIntervalMs: 2000,
-  weakSignalThresholdDbm: -105,
-  slowSpeedThresholdMbps: 10,
-  isDarkTheme: true,
+export const DEFAULT_SETTINGS: AppSettings = {
+  pollingIntervalMs: 5000,
+  enableHaptics: true,
+  enableIspLookup: false,
+  customPingTarget: "1.1.1.1",
   customDownloadUrl: "",
   customUploadUrl: "",
-  customPingTarget: "https://1.1.1.1",
   selectedServerId: "cloudflare-auto",
   isMultiConnection: true,
 };
@@ -100,4 +87,5 @@ export const useAppStore = create<AppStore>()(
     }
   )
 );
+
 export default useAppStore;

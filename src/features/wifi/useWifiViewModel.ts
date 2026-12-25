@@ -1,172 +1,168 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Alert, Linking } from "react-native";
-import * as Location from "expo-location";
+import { Alert } from "react-native";
 import { useFocusEffect } from "expo-router";
 
 import {
   getConnectedWifiInfo,
+  getLastScanTimestamp,
   getScanResults,
   startScan as startWifiScan,
-  WifiScanResult,
-  ConnectedWifiInfo,
+  type WifiScanResult,
+  type ConnectedWifiInfo,
 } from "../../../modules/wifi-analyzer";
 
 import {
+  getSubnetCidr,
   startScan as startLanScan,
   stopScan as stopLanScan,
+  sendWakeOnLan,
   addDeviceFoundListener,
   addScanFinishedListener,
   addScanProgressListener,
-  DiscoveredDevice,
   scanDevicePorts,
+  type DiscoveredDevice,
 } from "../../../modules/lan-scanner";
+import { useAppPermissions } from "../../hooks/useAppPermissions";
+import { useAppStore } from "../../store/useAppStore";
+import { recommendWifiChannels } from "../../utils/networkMath";
 
 export function useWifiViewModel() {
+  const { settings } = useAppStore();
+  const { permissionGranted, requestPermissions } = useAppPermissions();
   const [activeTab, setActiveTab] = useState<"wifi" | "lan">("wifi");
 
   // WiFi State
   const [connectedInfo, setConnectedInfo] = useState<ConnectedWifiInfo | null>(null);
   const [scanResults, setScanResults] = useState<WifiScanResult[]>([]);
   const [isWifiScanning, setIsWifiScanning] = useState(false);
+  const [lastScannedAt, setLastScannedAt] = useState<number>(0);
+  const [scanThrottled, setScanThrottled] = useState(false);
+  const [signalHistory, setSignalHistory] = useState<number[]>([]);
 
   // LAN Scanner State
+  const [subnetCidr, setSubnetCidr] = useState<string | null>(null);
   const [lanDevices, setLanDevices] = useState<DiscoveredDevice[]>([]);
   const [selectedIp, setSelectedIp] = useState<string | null>(null);
   const [openPorts, setOpenPorts] = useState<number[]>([]);
   const [isScanningPorts, setIsScanningPorts] = useState(false);
-  const [signalHistory, setSignalHistory] = useState<number[]>([]);
-
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stopPolling = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, []);
-
-  const handleDevicePress = async (ip: string) => {
-    if (selectedIp === ip) {
-      setSelectedIp(null);
-      setOpenPorts([]);
-      return;
-    }
-
-    setSelectedIp(ip);
-    setIsScanningPorts(true);
-    setOpenPorts([]);
-
-    try {
-      const ports = await scanDevicePorts(ip);
-      setOpenPorts(ports);
-    } catch (e) {
-      console.error("Failed to scan device ports:", e);
-    } finally {
-      setIsScanningPorts(false);
-    }
-  };
-
+  const [customPortInput, setCustomPortInput] = useState("");
   const [lanProgress, setLanProgress] = useState(0);
   const [isLanScanning, setIsLanScanning] = useState(false);
-  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
 
-  const updateWifiData = useCallback(() => {
+  const isLanScanningRef = useRef(false);
+  const portRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    isLanScanningRef.current = isLanScanning;
+  }, [isLanScanning]);
+
+  const updateWifiData = useCallback((manualTrigger = false) => {
     setIsWifiScanning(true);
     try {
-      startWifiScan();
+      const started = startWifiScan();
+      setScanThrottled(!started && manualTrigger);
+
       const connected = getConnectedWifiInfo();
       const results = getScanResults();
+      const ts = getLastScanTimestamp();
 
       setConnectedInfo(connected);
+      if (ts > 0) setLastScannedAt(ts);
+      else if (results.length > 0) setLastScannedAt(Date.now());
+
       if (connected && connected.level !== null) {
-        setSignalHistory((prev) => {
-          const next = [...prev, connected.level as number];
-          if (next.length > 30) next.shift(); // Keep last 30 samples (~2.5 mins if polling every 5s)
-          return next;
-        });
+        setSignalHistory((prev) => [...prev.slice(-29), connected.level as number]);
       }
 
-      // Sort results by signal level descending
       setScanResults([...results].sort((a, b) => b.level - a.level));
-
-      // Discard infinite search if absolutely no wifi is found
-      if (results.length === 0) {
-        stopPolling();
-      }
     } catch (e) {
       console.error("Failed to query WiFi metrics:", e);
     } finally {
       setIsWifiScanning(false);
     }
-  }, [stopPolling]);
+  }, []);
 
-  const checkPermission = useCallback(async () => {
+  const handleManualWifiScan = useCallback(() => {
+    updateWifiData(true);
+  }, [updateWifiData]);
+
+  const runPortScanForIp = useCallback(async (ip: string, customPorts?: number[]) => {
+    const reqId = ++portRequestIdRef.current;
+    setIsScanningPorts(true);
+    setOpenPorts([]);
     try {
-      const response = await Location.getForegroundPermissionsAsync();
-      const isFine = response.status === "granted" && response.android?.accuracy === "fine";
-      setPermissionGranted(isFine);
-      return isFine;
-    } catch {
-      setPermissionGranted(false);
-      return false;
+      const ports = await scanDevicePorts(ip, customPorts);
+      if (reqId === portRequestIdRef.current) {
+        setOpenPorts(ports);
+      }
+    } catch (e) {
+      console.error("Failed to scan device ports:", e);
+    } finally {
+      if (reqId === portRequestIdRef.current) {
+        setIsScanningPorts(false);
+      }
     }
   }, []);
 
-  const requestPermission = useCallback(async () => {
-    try {
-      const response = await Location.requestForegroundPermissionsAsync();
-      const isFine = response.status === "granted" && response.android?.accuracy === "fine";
-      setPermissionGranted(isFine);
-      if (isFine) {
-        updateWifiData();
-      } else {
-        if (response.status === "granted") {
-          Alert.alert(
-            "Precise Location Required",
-            "You enabled 'Approximate Location'. To scan local WiFi networks and read signal strengths, NetPilot needs 'Precise Location'.\n\nPlease enable it in Settings.",
-            [
-              { text: "Cancel", style: "cancel" },
-              { text: "Open Settings", onPress: () => Linking.openSettings() },
-            ]
-          );
-        } else {
-          Alert.alert(
-            "Permission Required",
-            "Location permission is required to read WiFi details and network hardware states."
-          );
-        }
+  const handleDevicePress = useCallback(
+    async (ip: string) => {
+      if (selectedIp === ip) {
+        portRequestIdRef.current++;
+        setSelectedIp(null);
+        setOpenPorts([]);
+        setIsScanningPorts(false);
+        return;
       }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [updateWifiData]);
+      setSelectedIp(ip);
+      await runPortScanForIp(ip);
+    },
+    [selectedIp, runPortScanForIp]
+  );
 
+  const handleProbeCustomPorts = useCallback(async () => {
+    if (!selectedIp) return;
+    const parsed = customPortInput
+      .split(",")
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535);
+    if (parsed.length === 0) {
+      Alert.alert("Invalid Ports", "Enter one or more comma-separated ports between 1 and 65535.");
+      return;
+    }
+    await runPortScanForIp(selectedIp, parsed);
+  }, [selectedIp, customPortInput, runPortScanForIp]);
+
+  const handleWakeOnLan = useCallback((mac: string) => {
+    const clean = mac.trim();
+    if (!clean) {
+      Alert.alert("MAC Required", "Enter a MAC address (e.g. AA:BB:CC:DD:EE:FF).");
+      return;
+    }
+    const ok = sendWakeOnLan(clean);
+    Alert.alert(
+      ok ? "Magic Packet Sent" : "Failed",
+      ok ? `Broadcast WoL packet sent to ${clean}.` : "Check MAC format or Wi-Fi connection."
+    );
+  }, []);
+
+  // Fixed: does NOT depend on isLanScanning so starting a scan won't cancel itself!
   useFocusEffect(
     useCallback(() => {
-      const init = async () => {
-        const isFine = await checkPermission();
-        if (!isFine) {
-          const response = await Location.getForegroundPermissionsAsync();
-          if (response.status === "undetermined" || (response.status === "denied" && response.canAskAgain)) {
-            await requestPermission();
-          }
-        }
-      };
+      updateWifiData(false);
+      setSubnetCidr(getSubnetCidr());
 
-      init();
-      updateWifiData();
-
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = setInterval(() => {
-        if (!isLanScanning) {
-          updateWifiData();
+      const pollMs = Math.max(5000, settings.pollingIntervalMs || 5000);
+      const interval = setInterval(() => {
+        if (!isLanScanningRef.current) {
+          updateWifiData(false);
         }
-      }, 5000);
+      }, pollMs);
 
       return () => {
-        stopPolling();
+        clearInterval(interval);
         stopLanScan();
       };
-    }, [isLanScanning, checkPermission, requestPermission, updateWifiData, stopPolling])
+    }, [updateWifiData, settings.pollingIntervalMs])
   );
 
   useEffect(() => {
@@ -188,7 +184,7 @@ export function useWifiViewModel() {
       setLanProgress(event.progress);
     });
 
-    const subFinished = addScanFinishedListener((event) => {
+    const subFinished = addScanFinishedListener(() => {
       setIsLanScanning(false);
       setLanProgress(1);
     });
@@ -200,71 +196,28 @@ export function useWifiViewModel() {
     };
   }, []);
 
-  const handleStartLanScan = () => {
+  const handleStartLanScan = useCallback(() => {
     if (isLanScanning) {
       stopLanScan();
       setIsLanScanning(false);
       return;
     }
 
+    setSubnetCidr(getSubnetCidr());
     setLanDevices([]);
+    setSelectedIp(null);
+    setOpenPorts([]);
     setLanProgress(0);
     setIsLanScanning(true);
 
     const success = startLanScan();
     if (!success) {
       setIsLanScanning(false);
-      Alert.alert("Error", "Could not start LAN Scanner. Ensure you are connected to a WiFi network.");
+      Alert.alert("Error", "Could not start LAN Scanner. Ensure you are connected to a Wi-Fi network.");
     }
-  };
+  }, [isLanScanning]);
 
-  const getChannelRecommendations = () => {
-    const is5G = connectedInfo?.frequency && connectedInfo.frequency >= 5000;
-
-    if (is5G) {
-      const channels5G = [36, 40, 44, 48, 149, 153, 157, 161];
-      const congestion5G: Record<number, number> = { 36: 0, 40: 0, 44: 0, 48: 0, 149: 0, 153: 0, 157: 0, 161: 0 };
-
-      scanResults.forEach((ap) => {
-        if (ap.frequency >= 5000) {
-          const ch = ap.channel;
-          if (ch in congestion5G) {
-            congestion5G[ch]++;
-          }
-        }
-      });
-
-      const ranked = [...channels5G].sort((a, b) => congestion5G[a] - congestion5G[b]);
-      return {
-        band: "5 GHz",
-        recommended: ranked[0],
-        scores: congestion5G,
-        channels: channels5G,
-      };
-    } else {
-      const channels2G = [1, 6, 11];
-      const congestion2G: Record<number, number> = { 1: 0, 6: 0, 11: 0 };
-
-      scanResults.forEach((ap) => {
-        if (ap.frequency >= 2400 && ap.frequency <= 2500) {
-          const ch = ap.channel;
-          if (ch >= 1 && ch <= 4) congestion2G[1]++;
-          else if (ch >= 5 && ch <= 8) congestion2G[6]++;
-          else if (ch >= 9 && ch <= 13) congestion2G[11]++;
-        }
-      });
-
-      const sorted2G = [...channels2G].sort((a, b) => congestion2G[a] - congestion2G[b]);
-      return {
-        band: "2.4 GHz",
-        recommended: sorted2G[0],
-        scores: congestion2G,
-        channels: channels2G,
-      };
-    }
-  };
-
-  const channelInfo = getChannelRecommendations();
+  const channelInfo = recommendWifiChannels(scanResults, connectedInfo?.frequency);
 
   return {
     activeTab,
@@ -272,16 +225,24 @@ export function useWifiViewModel() {
     connectedInfo,
     scanResults,
     isWifiScanning,
+    lastScannedAt,
+    scanThrottled,
+    handleManualWifiScan,
+    subnetCidr,
     lanDevices,
     selectedIp,
     openPorts,
     isScanningPorts,
+    customPortInput,
+    setCustomPortInput,
+    handleProbeCustomPorts,
+    handleWakeOnLan,
     signalHistory,
     handleDevicePress,
     lanProgress,
     isLanScanning,
     permissionGranted,
-    requestPermission,
+    requestPermission: requestPermissions,
     handleStartLanScan,
     channelInfo,
   };

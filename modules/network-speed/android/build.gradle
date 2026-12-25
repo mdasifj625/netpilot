@@ -6,15 +6,15 @@ version = '1.0.0'
 
 android {
   namespace "com.superhero.netpilot.speed"
-  compileSdk 35
+  compileSdkVersion rootProject.ext.has('compileSdkVersion') ? rootProject.ext.get('compileSdkVersion') : 36
 
   defaultConfig {
-    minSdk 24
-    targetSdk 35
+    minSdkVersion rootProject.ext.has('minSdkVersion') ? rootProject.ext.get('minSdkVersion') : 24
+    targetSdkVersion rootProject.ext.has('targetSdkVersion') ? rootProject.ext.get('targetSdkVersion') : 36
   }
 
-  lintOptions {
-    abortOnError false
+  lint {
+    abortOnError = false
   }
 
   compileOptions {
@@ -29,6 +29,6 @@ android {
 
 dependencies {
   implementation project(':expo-modules-core')
-  implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
-  implementation "com.squareup.okhttp3:okhttp:4.9.2"
+  implementation "org.jetbrains.kotlin:kotlin-stdlib"
+  implementation "com.squareup.okhttp3:okhttp:4.12.1"
 }

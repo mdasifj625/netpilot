@@ -1,207 +1,180 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Platform, Alert, Linking, Animated, PermissionsAndroid } from "react-native";
-import * as Location from "expo-location";
+import { Platform, Animated } from "react-native";
 import { useFocusEffect } from "expo-router";
 
 import {
   getCellularDetails,
+  getNeighborCells,
   getNetworkDetails,
-  CellularDiagnosticsData,
-  NetworkDetailsData,
+  type CellularDiagnosticsData,
+  type NeighborCellData,
+  type NetworkDetailsData,
 } from "../../../modules/cellular-diagnostics";
-import { getConnectedWifiInfo, ConnectedWifiInfo } from "../../../modules/wifi-analyzer";
+import { getConnectedWifiInfo, type ConnectedWifiInfo } from "../../../modules/wifi-analyzer";
+import { pingHost } from "../../../modules/lan-scanner";
 import { useAppStore } from "../../store/useAppStore";
+import { useAppPermissions } from "../../hooks/useAppPermissions";
+
+export interface LiveThroughput {
+  rxBps: number;
+  txBps: number;
+}
 
 export function useDashboardViewModel() {
   const { settings } = useAppStore();
-  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
+  const { permissionGranted, checkPermissions, requestPermissions } = useAppPermissions();
+
   const [cellDetails, setCellDetails] = useState<CellularDiagnosticsData[] | null>(null);
+  const [neighborCells, setNeighborCells] = useState<NeighborCellData[]>([]);
   const [netDetails, setNetDetails] = useState<NetworkDetailsData | null>(null);
   const [wifiDetails, setWifiDetails] = useState<ConnectedWifiInfo | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pingLatency, setPingLatency] = useState<number | null>(null);
   const [pingHistory, setPingHistory] = useState<number[]>([]);
+  const [throughput, setThroughput] = useState<LiveThroughput>({ rxBps: 0, txBps: 0 });
   const [selectedSimIndex, setSelectedSimIndex] = useState(0);
   const [isSystemExpanded, setIsSystemExpanded] = useState(false);
+  const [isNeighborsExpanded, setIsNeighborsExpanded] = useState(false);
+
+  const prevTrafficRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
 
   const fadeAnims = useRef(Array.from({ length: 6 }, () => new Animated.Value(0))).current;
   const slideAnims = useRef(Array.from({ length: 6 }, () => new Animated.Value(20))).current;
 
   useEffect(() => {
-    const anims = fadeAnims.map((fade, idx) => {
-      return Animated.parallel([
-        Animated.timing(fade, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnims[idx], {
-          toValue: 0,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-      ]);
-    });
-    Animated.stagger(80, anims).start();
+    const anims = fadeAnims.map((fade, idx) =>
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 420, useNativeDriver: true }),
+        Animated.timing(slideAnims[idx], { toValue: 0, duration: 420, useNativeDriver: true }),
+      ])
+    );
+    Animated.stagger(70, anims).start();
   }, [fadeAnims, slideAnims]);
 
-  const fetchDiagnostics = useCallback(async () => {
-    try {
-      const perms = await Location.getForegroundPermissionsAsync();
-      setPermissionGranted(perms.granted);
-
-      if (perms.granted && Platform.OS !== "web") {
-        setCellDetails(getCellularDetails());
-        setNetDetails(getNetworkDetails());
-        setWifiDetails(getConnectedWifiInfo());
-      }
-    } catch (e) {
-      console.log("Diag error:", e);
-    }
-  }, []);
-
-  const checkPermission = useCallback(async () => {
-    try {
-      const response = await Location.getForegroundPermissionsAsync();
-      let isFine = response.status === "granted" && response.android?.accuracy === "fine";
-      if (Platform.OS === "android") {
-        const phoneState = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE);
-        isFine = isFine && phoneState;
-      }
-      setPermissionGranted(isFine);
-      return isFine;
-    } catch {
-      setPermissionGranted(false);
-      return false;
-    }
-  }, []);
-
   const updateTelemetry = useCallback(() => {
-    setIsRefreshing(true);
     try {
       const cell = getCellularDetails();
       const net = getNetworkDetails();
       const wifi = getConnectedWifiInfo();
+      const neighbors = getNeighborCells();
+
       setCellDetails(cell);
       setNetDetails(net);
       setWifiDetails(wifi);
+      setNeighborCells(neighbors);
+
+      if (net && net.rxBytes != null && net.txBytes != null) {
+        const now = Date.now();
+        const prev = prevTrafficRef.current;
+        if (prev && now > prev.ts) {
+          const dtSec = (now - prev.ts) / 1000;
+          setThroughput({
+            rxBps: Math.max(0, (net.rxBytes - prev.rx) / dtSec),
+            txBps: Math.max(0, (net.txBytes - prev.tx) / dtSec),
+          });
+        }
+        prevTrafficRef.current = { rx: net.rxBytes, tx: net.txBytes, ts: now };
+      }
+
+      // Default to active data SIM if user hasn't picked one out of bounds
+      if (cell && cell.length > 0) {
+        setSelectedSimIndex((curr) => {
+          if (curr < cell.length) return curr;
+          const dataIdx = cell.findIndex((s) => s.isDefaultDataSim);
+          return dataIdx >= 0 ? dataIdx : 0;
+        });
+      }
     } catch (error) {
       console.error("Failed to retrieve native telemetry:", error);
-    } finally {
-      setIsRefreshing(false);
     }
   }, []);
 
-  const requestPermission = useCallback(async () => {
-    try {
-      if (Platform.OS === "android") {
-        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE);
+  const runPingSample = useCallback(async () => {
+    const rawTarget = settings.customPingTarget.trim() || "1.1.1.1";
+    const cleanHost = rawTarget.replace(/^https?:\/\//i, "").split("/")[0] || "1.1.1.1";
+
+    if (Platform.OS === "web") {
+      const start = Date.now();
+      try {
+        await fetch(`https://${cleanHost}`, { method: "HEAD", mode: "no-cors" });
+        const ms = Date.now() - start;
+        setPingLatency(ms);
+        setPingHistory((prev) => [...prev.slice(-14), ms]);
+      } catch {
+        setPingLatency(null);
       }
-      const response = await Location.requestForegroundPermissionsAsync();
-      let isFine = response.status === "granted" && response.android?.accuracy === "fine";
-      
-      if (Platform.OS === "android") {
-        const phoneState = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE);
-        isFine = isFine && phoneState;
-      }
-      
-      setPermissionGranted(isFine);
-      if (isFine) {
-        updateTelemetry();
-      } else if (response.status === "granted") {
-        Alert.alert(
-          "Precise Location Required",
-          "You enabled 'Approximate Location'. To read active bands and cellular towers, NetPilot needs 'Precise Location'.\n\nPlease enable it in Settings.",
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Open Settings", onPress: () => Linking.openSettings() },
-          ]
-        );
-      } else {
-        Alert.alert(
-          "Permission Required",
-          "Location permission is required to read network hardware states and signal strengths."
-        );
-      }
-    } catch (e) {
-      console.error(e);
+      return;
     }
-  }, [updateTelemetry]);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchDiagnostics();
-    }, [fetchDiagnostics])
-  );
+    try {
+      const res = await pingHost(cleanHost, 1);
+      if (res.received > 0 && res.avgMs >= 0) {
+        const ms = Math.round(res.avgMs * 10) / 10;
+        setPingLatency(ms);
+        setPingHistory((prev) => [...prev.slice(-14), ms]);
+      } else {
+        setPingLatency(null);
+      }
+    } catch {
+      setPingLatency(null);
+    }
+  }, [settings.customPingTarget]);
 
-  useFocusEffect(
-    useCallback(() => {
-      const init = async () => {
-        const isFine = await checkPermission();
-        if (!isFine) {
-          const response = await Location.getForegroundPermissionsAsync();
-          if (response.status === "undetermined" || (response.status === "denied" && response.canAskAgain)) {
-            await requestPermission();
-          }
-        }
-      };
-
-      init();
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
       updateTelemetry();
+      await runPingSample();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [updateTelemetry, runPingSample]);
 
-      const interval = setInterval(() => {
-        updateTelemetry();
-      }, 2000);
-
+  useFocusEffect(
+    useCallback(() => {
+      checkPermissions();
+      updateTelemetry();
+      const pollMs = Math.max(2000, settings.pollingIntervalMs || 5000);
+      const interval = setInterval(updateTelemetry, pollMs);
       return () => clearInterval(interval);
-    }, [checkPermission, requestPermission, updateTelemetry])
+    }, [checkPermissions, updateTelemetry, settings.pollingIntervalMs])
   );
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      const interval = setInterval(async () => {
-        const target = settings.customPingTarget.trim() !== "" ? settings.customPingTarget.trim() : "https://1.1.1.1";
-        const start = Date.now();
-        try {
-          await fetch(target, { method: "HEAD", mode: "no-cors" });
-          if (active) {
-            const ms = Date.now() - start;
-            setPingLatency(ms);
-            setPingHistory((prev) => {
-              const next = [...prev, ms];
-              if (next.length > 15) next.shift();
-              return next;
-            });
-          }
-        } catch {
-          if (active) setPingLatency(null);
-        }
-      }, 4000);
-
+      const run = () => {
+        if (active) runPingSample();
+      };
+      run();
+      const interval = setInterval(run, Math.max(4000, settings.pollingIntervalMs || 5000));
       return () => {
         active = false;
         clearInterval(interval);
       };
-    }, [settings.customPingTarget])
+    }, [runPingSample, settings.pollingIntervalMs])
   );
 
   return {
     settings,
     permissionGranted,
     cellDetails,
+    neighborCells,
     netDetails,
     wifiDetails,
     isRefreshing,
     pingLatency,
     pingHistory,
+    throughput,
     selectedSimIndex,
     setSelectedSimIndex,
     isSystemExpanded,
     setIsSystemExpanded,
+    isNeighborsExpanded,
+    setIsNeighborsExpanded,
     fadeAnims,
     slideAnims,
-    updateTelemetry,
-    requestPermission,
+    handleRefresh,
+    requestPermission: requestPermissions,
   };
 }

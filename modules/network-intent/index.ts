@@ -1,32 +1,49 @@
-import { requireNativeModule } from 'expo-modules-core';
+import { requireNativeModule } from "expo-modules-core";
 
-let NetworkIntent: any = null;
+export type RadioInfoStatus = "opened" | "dialer_fallback" | "failed";
+
+interface NativeNetworkIntent {
+  launchRadioInfo(): boolean;
+  launchRadioInfoStatus(): RadioInfoStatus;
+  launchMobileNetworkSettings(): boolean;
+  copyToClipboard(text: string): boolean;
+}
+
+let NetworkIntent: NativeNetworkIntent | null = null;
 try {
-  NetworkIntent = requireNativeModule('NetworkIntent');
-} catch (e) {
-  // Silent fallback for Web/iOS
+  NetworkIntent = requireNativeModule<NativeNetworkIntent>("NetworkIntent");
+} catch {
+  // Fallback for unsupported platforms (Web / iOS)
 }
 
 export function launchRadioInfo(): boolean {
   if (NetworkIntent) {
     return NetworkIntent.launchRadioInfo();
   }
-  console.log("MockIntent: Launching RadioInfo hidden menu (*#*#4636#*#*)");
   return false;
+}
+
+export function launchRadioInfoStatus(): RadioInfoStatus {
+  if (NetworkIntent) {
+    return NetworkIntent.launchRadioInfoStatus();
+  }
+  return "failed";
 }
 
 export function launchMobileNetworkSettings(): boolean {
   if (NetworkIntent) {
     return NetworkIntent.launchMobileNetworkSettings();
   }
-  console.log("MockIntent: Launching Mobile Network Settings Page");
   return false;
 }
 
-export function launchSamsungBandSelection(): boolean {
+export function copyToClipboard(text: string): boolean {
   if (NetworkIntent) {
-    return NetworkIntent.launchSamsungBandSelection();
+    return NetworkIntent.copyToClipboard(text);
   }
-  console.log("MockIntent: Launching Samsung Band Selection Hidden Menu");
+  if (typeof navigator !== "undefined" && navigator.clipboard) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    return true;
+  }
   return false;
 }

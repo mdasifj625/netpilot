@@ -2,7 +2,7 @@ import React from "react";
 import { Tabs, Link } from "expo-router";
 import { Platform, View, Text, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LayoutDashboard, Wifi, Gauge, Info } from "lucide-react-native";
+import { LayoutDashboard, Wifi, Gauge, Wrench, Info, Settings } from "lucide-react-native";
 import { AppBackground } from "../../components/AppBackground";
 
 export default function TabLayout() {
@@ -13,10 +13,10 @@ export default function TabLayout() {
       <Tabs
         screenOptions={{
           sceneStyle: { backgroundColor: "transparent" },
-          tabBarActiveTintColor: "#0ea5e9", // Sky 500
-          tabBarInactiveTintColor: "#64748b", // Slate 500
+          tabBarActiveTintColor: "#0ea5e9",
+          tabBarInactiveTintColor: "#64748b",
           tabBarStyle: {
-            backgroundColor: "#0f172a", // Solid Slate 900
+            backgroundColor: "#0f172a",
             borderTopWidth: 1,
             borderTopColor: "#1e293b",
             paddingTop: 8,
@@ -34,21 +34,28 @@ export default function TabLayout() {
             marginTop: 4,
           },
           headerStyle: {
-            backgroundColor: "#0f172a", // Solid Slate 900
+            backgroundColor: "#0f172a",
             borderBottomWidth: 1,
             borderBottomColor: "#1e293b",
           },
-          headerTintColor: "#f8fafc", // Slate 50
+          headerTintColor: "#f8fafc",
           headerTitleStyle: {
             fontWeight: "bold",
             fontSize: 18,
           },
           headerRight: () => (
-            <Link href="/about" asChild>
-              <TouchableOpacity style={{ marginRight: 16, padding: 8 }}>
-                <Info size={22} color="#94a3b8" />
-              </TouchableOpacity>
-            </Link>
+            <View className="flex-row items-center mr-2">
+              <Link href="/settings" asChild>
+                <TouchableOpacity style={{ padding: 8 }} accessibilityLabel="Settings">
+                  <Settings size={20} color="#94a3b8" />
+                </TouchableOpacity>
+              </Link>
+              <Link href="/about" asChild>
+                <TouchableOpacity style={{ padding: 8 }} accessibilityLabel="About NetPilot">
+                  <Info size={20} color="#94a3b8" />
+                </TouchableOpacity>
+              </Link>
+            </View>
           ),
         }}
       >
@@ -68,7 +75,6 @@ export default function TabLayout() {
             tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
           }}
         />
-
         <Tabs.Screen
           name="wifi"
           options={{
@@ -94,11 +100,27 @@ export default function TabLayout() {
               <View>
                 <Text className="text-slate-50 font-bold text-lg">Speed Test</Text>
                 <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
-                  Bandwidth throughput
+                  Throughput & bufferbloat
                 </Text>
               </View>
             ),
             tabBarIcon: ({ color, size }) => <Gauge size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="tools"
+          options={{
+            title: "Network Tools",
+            tabBarLabel: "Tools",
+            headerTitle: () => (
+              <View>
+                <Text className="text-slate-50 font-bold text-lg">Network Tools</Text>
+                <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
+                  Ping, DNS & Traceroute
+                </Text>
+              </View>
+            ),
+            tabBarIcon: ({ color, size }) => <Wrench size={size} color={color} />,
           }}
         />
       </Tabs>

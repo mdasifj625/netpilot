@@ -1,15 +1,17 @@
 import React from "react";
 import { View, Text } from "react-native";
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop } from "react-native-svg";
+import { type NetworkHistorySelect } from "../../../database/schema";
 
 export const Sparkline = ({ data, color, max }: { data: number[]; color: string; max: number }) => {
   if (data.length < 2) return null;
   const width = 176;
   const height = 40;
+  const safeMax = Math.max(1, max);
 
   const points = data.map((val, i) => {
     const x = (i / (data.length - 1)) * width;
-    const y = height - (Math.min(val, max) / max) * height;
+    const y = height - (Math.min(Math.max(0, val), safeMax) / safeMax) * height;
     return `${x},${y}`;
   });
 
@@ -31,8 +33,8 @@ export const Sparkline = ({ data, color, max }: { data: number[]; color: string;
 };
 
 export const RadarChart = ({ down, up, ping, jitter }: { down: number; up: number; ping: number; jitter: number }) => {
-  const normDown = Math.min(100, (down / 1000) * 100);
-  const normUp = Math.min(100, (up / 1000) * 100);
+  const normDown = Math.min(100, (down / 500) * 100);
+  const normUp = Math.min(100, (up / 200) * 100);
   const normPing = Math.min(100, Math.max(0, 100 - (ping / 200) * 100));
   const normJitter = Math.min(100, Math.max(0, 100 - (jitter / 50) * 100));
 
@@ -92,8 +94,9 @@ export const RadarChart = ({ down, up, ping, jitter }: { down: number; up: numbe
   );
 };
 
-export const SpeedHistoryChart = ({ data }: { data: any[] }) => {
-  if (data.length === 0) {
+export const SpeedHistoryChart = ({ data }: { data: NetworkHistorySelect[] }) => {
+  const recent = data.slice(-10);
+  if (recent.length === 0) {
     return (
       <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 items-center justify-center py-10 shadow-md">
         <Text className="text-slate-500 text-xs font-semibold uppercase tracking-wider">No Speed History Yet</Text>
@@ -101,24 +104,27 @@ export const SpeedHistoryChart = ({ data }: { data: any[] }) => {
     );
   }
 
-  const maxVal = Math.max(...data.map((d) => Math.max(d.download || 10, d.upload || 10)), 10);
+  const maxVal = Math.max(...recent.map((d) => Math.max(d.download || 10, d.upload || 10)), 10);
 
   return (
     <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 shadow-lg">
-      <Text className="text-sm font-bold text-slate-200 mb-4">Throughput Trends (Last 10 Tests)</Text>
+      <Text className="text-sm font-bold text-slate-200 mb-4">Throughput Trends (Latest {recent.length} Tests)</Text>
 
-      <View className="flex-row items-end justify-between h-32 pt-2 px-2 relative border-b border-slate-800">
-        {data.map((item, idx) => {
+      <View className="flex-row items-end justify-between h-32 pt-2 px-1 relative border-b border-slate-800">
+        {recent.map((item, idx) => {
           const dlHeight = Math.min(100, Math.round(((item.download || 0) / maxVal) * 100));
           const ulHeight = Math.min(100, Math.round(((item.upload || 0) / maxVal) * 100));
+          const shortTime = new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
           return (
-            <View key={item.id || idx} className="items-center flex-1 mx-1.5" style={{ gap: 2 }}>
+            <View key={item.id || idx} className="items-center flex-1 mx-0.5" style={{ gap: 2 }}>
               <View className="flex-row items-end h-24 gap-1 w-full justify-center">
-                <View style={{ height: `${dlHeight}%` }} className="w-2.5 bg-sky-500 rounded-t-sm" />
-                <View style={{ height: `${ulHeight}%` }} className="w-2.5 bg-pink-500 rounded-t-sm" />
+                <View style={{ height: `${dlHeight}%` }} className="w-2 bg-sky-500 rounded-t-sm" />
+                <View style={{ height: `${ulHeight}%` }} className="w-2 bg-pink-500 rounded-t-sm" />
               </View>
-              <Text className="text-[8px] text-slate-500 font-bold mt-1">#{data.length - idx}</Text>
+              <Text className="text-[7px] text-slate-500 font-bold mt-1" numberOfLines={1}>
+                {idx === recent.length - 1 ? "Now" : shortTime}
+              </Text>
             </View>
           );
         })}

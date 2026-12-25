@@ -66,12 +66,16 @@ If you add new native methods, ensure you update the corresponding TypeScript ex
 
 ## Code Quality and Pull Requests
 
-Before submitting a Pull Request, please ensure your code passes all linting and type checks:
+Before submitting a Pull Request, please ensure your code passes all checks:
 
 ```bash
+yarn sync:manual
 yarn lint
-yarn format
+yarn test
+yarn format:js:check
 ```
+
+For setup, testing, and release details, see [DEVELOPMENT.md](DEVELOPMENT.md). For architecture and native modules, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Submitting a Pull Request
 1. Fork the repository and create your branch from `main`.

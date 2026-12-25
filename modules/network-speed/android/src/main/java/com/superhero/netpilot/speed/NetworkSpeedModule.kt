@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.util.Log
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType
@@ -15,9 +16,12 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -30,41 +34,60 @@ class NetworkSpeedModule : Module() {
             .Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val original = chain.request()
-                val request =
-                    original
-                        .newBuilder()
-                        .header(
-                            "User-Agent",
-                            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-                        ).header("Referer", "https://speed.cloudflare.com/")
+                val host = original.url.host.lowercase()
+                val builder = original.newBuilder()
+                // Only attach Cloudflare-specific headers when actually targeting Cloudflare
+                if (host.contains("cloudflare.com")) {
+                    builder
+                        .header("Referer", "https://speed.cloudflare.com/")
                         .header("Origin", "https://speed.cloudflare.com")
-                        .build()
-                chain.proceed(request)
+                }
+                chain.proceed(builder.build())
             }.build()
 
-    private var isRunning = false
+    private val isRunning = AtomicBoolean(false)
+    private val activeCalls = CopyOnWriteArrayList<Call>()
     private val executor = Executors.newSingleThreadExecutor()
 
     override fun definition() =
         ModuleDefinition {
             Name("NetworkSpeed")
 
-            Events("onSpeedTestProgress", "onSpeedTestFinished", "onPingFinished", "onPingProgress")
+            Events(
+                "onSpeedTestProgress",
+                "onSpeedTestFinished",
+                "onPingFinished",
+                "onPingProgress",
+                "onLoadedLatency",
+                "onSpeedTestError",
+            )
 
             Function("startSpeedTest") { downloadUrl: String, uploadUrl: String, isMulti: Boolean ->
-                if (isRunning) return@Function false
-                isRunning = true
+                if (!isRunning.compareAndSet(false, true)) return@Function false
                 runSpeedTest(downloadUrl, uploadUrl, isMulti)
                 return@Function true
             }
 
             Function("stopSpeedTest") {
-                isRunning = false
+                cancelActiveTest()
                 return@Function true
             }
         }
+
+    private fun cancelActiveTest() {
+        isRunning.set(false)
+        for (call in activeCalls) {
+            try {
+                call.cancel()
+            } catch (_: Exception) {
+                // Ignore
+            }
+        }
+        activeCalls.clear()
+    }
 
     private fun runSpeedTest(
         downloadUrl: String,
@@ -73,47 +96,79 @@ class NetworkSpeedModule : Module() {
     ) {
         executor.execute {
             try {
-                // Step 1: Ping & Jitter Test
-                runPingTest(downloadUrl)
+                // Step 1: Idle Ping & Jitter
+                val pingOk = runPingTest(downloadUrl)
+                if (!isRunning.get()) return@execute
+                if (!pingOk) {
+                    sendEvent(
+                        "onSpeedTestError",
+                        mapOf(
+                            "phase" to "ping",
+                            "message" to "Unable to reach test server. Check your internet connection.",
+                        ),
+                    )
+                    return@execute
+                }
 
-                if (!isRunning) return@execute
+                // Step 2: Download Test + loaded latency probe
+                val dlOk = runDownloadTest(downloadUrl, isMulti)
+                if (!isRunning.get()) return@execute
+                if (!dlOk) {
+                    sendEvent(
+                        "onSpeedTestError",
+                        mapOf(
+                            "phase" to "download",
+                            "message" to "Download test failed. The server may be blocked or rate-limited.",
+                        ),
+                    )
+                    return@execute
+                }
 
-                // Step 2: Download Test
-                runDownloadTest(downloadUrl, isMulti)
-
-                if (!isRunning) return@execute
-
-                // Step 3: Upload Test
-                runUploadTest(uploadUrl)
+                // Step 3: Upload Test + loaded latency probe
+                val ulOk = runUploadTest(uploadUrl, isMulti)
+                if (!isRunning.get()) return@execute
+                if (!ulOk) {
+                    sendEvent(
+                        "onSpeedTestError",
+                        mapOf(
+                            "phase" to "upload",
+                            "message" to "Upload test failed. Check your connection or try another server.",
+                        ),
+                    )
+                }
             } catch (e: Exception) {
-                // Ignore
+                Log.e("NetworkSpeed", "Speed test error", e)
+                if (isRunning.get()) {
+                    sendEvent("onSpeedTestError", mapOf("phase" to "unknown", "message" to (e.message ?: "Speed test failed.")))
+                }
             } finally {
-                isRunning = false
+                activeCalls.clear()
+                isRunning.set(false)
             }
         }
     }
 
-    private fun runPingTest(url: String) {
-        val latencies = mutableListOf<Long>()
-        // If the url has query params, just ping the root domain or the base url to avoid download trigger
-        val pingUrl =
-            try {
-                val parsed = url.toHttpUrlOrNull()
-                if (parsed != null) {
-                    HttpUrl
-                        .Builder()
-                        .scheme(parsed.scheme)
-                        .host(parsed.host)
-                        .port(parsed.port)
-                        .build()
-                        .toString()
-                } else {
-                    url
-                }
-            } catch (e: Exception) {
+    private fun buildBasePingUrl(url: String): String =
+        try {
+            val parsed = url.toHttpUrlOrNull()
+            if (parsed != null) {
+                HttpUrl
+                    .Builder()
+                    .scheme(parsed.scheme)
+                    .host(parsed.host)
+                    .port(parsed.port)
+                    .build()
+                    .toString()
+            } else {
                 url
             }
+        } catch (_: Exception) {
+            url
+        }
 
+    private fun runPingTest(url: String): Boolean {
+        val latencies = mutableListOf<Double>()
+        val pingUrl = buildBasePingUrl(url)
         val request =
             Request
                 .Builder()
@@ -121,47 +176,96 @@ class NetworkSpeedModule : Module() {
                 .head()
                 .build()
 
-        for (i in 1..5) {
-            if (!isRunning) return
+        // Warm-up request (discards DNS/TLS handshake cost from measured ping)
+        try {
+            val warmupCall = client.newCall(request)
+            activeCalls.add(warmupCall)
+            try {
+                warmupCall.execute().close()
+            } finally {
+                activeCalls.remove(warmupCall)
+            }
+        } catch (_: IOException) {
+            // Continue into measured probes
+        }
+
+        val totalProbes = 6
+        for (i in 1..totalProbes) {
+            if (!isRunning.get()) return false
             val start = System.nanoTime()
             var currentPing = -1.0
             try {
-                client.newCall(request).execute().use { response ->
-                    val end = System.nanoTime()
-                    val latency = (end - start) / 1_000_000
-                    latencies.add(latency)
-                    currentPing = latency.toDouble()
+                val call = client.newCall(request)
+                activeCalls.add(call)
+                try {
+                    call.execute().use {
+                        val latency = (System.nanoTime() - start) / 1_000_000.0
+                        latencies.add(latency)
+                        currentPing = latency
+                    }
+                } finally {
+                    activeCalls.remove(call)
                 }
-            } catch (e: IOException) {
-                // Ignore
+            } catch (_: IOException) {
+                // Probe failed
             }
 
             sendEvent(
                 "onPingProgress",
                 mapOf(
-                    "pingMs" to if (currentPing >= 0) currentPing else -1.0,
-                    "progress" to (i.toFloat() / 5.0f),
+                    "pingMs" to currentPing,
+                    "progress" to (i.toFloat() / totalProbes.toFloat()),
                 ),
             )
-
-            Thread.sleep(150)
+            if (i < totalProbes && isRunning.get()) Thread.sleep(120)
         }
 
-        if (latencies.isNotEmpty()) {
-            val ping = latencies.average()
-            var jitterSum = 0.0
-            if (latencies.size > 1) {
-                for (i in 0 until latencies.size - 1) {
-                    jitterSum += abs(latencies[i + 1] - latencies[i])
-                }
-                val jitter = jitterSum / (latencies.size - 1)
-                sendEvent("onPingFinished", mapOf("pingMs" to ping, "jitterMs" to jitter))
-            } else {
-                sendEvent("onPingFinished", mapOf("pingMs" to ping, "jitterMs" to 0.0))
+        if (latencies.isEmpty()) return false
+        val ping = latencies.average()
+        var jitter = 0.0
+        if (latencies.size > 1) {
+            for (i in 0 until latencies.size - 1) {
+                jitter += abs(latencies[i + 1] - latencies[i])
             }
-        } else {
-            sendEvent("onPingFinished", mapOf("pingMs" to -1.0, "jitterMs" to -1.0))
+            jitter /= (latencies.size - 1)
         }
+        sendEvent("onPingFinished", mapOf("pingMs" to ping, "jitterMs" to jitter))
+        return true
+    }
+
+    private fun startLoadedLatencyProbe(
+        phase: String,
+        url: String,
+    ): ScheduledExecutorService {
+        val pingUrl = buildBasePingUrl(url)
+        val probeScheduler = Executors.newSingleThreadScheduledExecutor()
+        val samples = mutableListOf<Double>()
+        probeScheduler.scheduleAtFixedRate({
+            if (!isRunning.get()) return@scheduleAtFixedRate
+            try {
+                val request =
+                    Request
+                        .Builder()
+                        .url(pingUrl)
+                        .head()
+                        .build()
+                val start = System.nanoTime()
+                val call = client.newCall(request)
+                activeCalls.add(call)
+                try {
+                    call.execute().use {
+                        val ms = (System.nanoTime() - start) / 1_000_000.0
+                        samples.add(ms)
+                        sendEvent("onLoadedLatency", mapOf("phase" to phase, "latencyMs" to samples.average()))
+                    }
+                } finally {
+                    activeCalls.remove(call)
+                }
+            } catch (_: Exception) {
+                // Ignore transient probe failures during saturation
+            }
+        }, 1200, 1200, TimeUnit.MILLISECONDS)
+        return probeScheduler
     }
 
     private fun isWifiConnection(): Boolean {
@@ -175,66 +279,68 @@ class NetworkSpeedModule : Module() {
     private fun runDownloadTest(
         url: String,
         isMulti: Boolean,
-    ) {
+    ): Boolean {
         val isWifi = isWifiConnection()
-        val threadCount = if (isMulti) (if (isWifi) 8 else 4) else 1
+        val threadCount = if (isMulti) (if (isWifi) 6 else 4) else 1
         val downloadExecutor = Executors.newFixedThreadPool(threadCount)
+        val latencyProbe = startLoadedLatencyProbe("download", url)
 
         val totalBytesRead = AtomicLong(0L)
+        val successfulStreams = AtomicLong(0L)
         val startTime = System.currentTimeMillis()
-        val durationLimit = 8000 // 8 seconds test duration limit
+        val durationLimit = 8000L
         val latch = CountDownLatch(threadCount)
 
         try {
-            // Spawn multiple parallel download streams
             for (i in 0 until threadCount) {
                 downloadExecutor.execute {
                     try {
                         val request = Request.Builder().url(url).build()
-                        client.newCall(request).execute().use { response ->
-                            if (response.isSuccessful) {
-                                val body = response.body
-                                if (body != null) {
-                                    val inputStream: InputStream = body.byteStream()
-                                    val buffer = ByteArray(16384) // 16KB stream chunk read buffer
-                                    var bytesRead: Int
-                                    while (inputStream.read(buffer).also { bytesRead = it } != -1 && isRunning) {
-                                        totalBytesRead.addAndGet(bytesRead.toLong())
-                                        val elapsed = System.currentTimeMillis() - startTime
-                                        if (elapsed >= durationLimit) break
+                        val call = client.newCall(request)
+                        activeCalls.add(call)
+                        try {
+                            call.execute().use { response ->
+                                if (response.isSuccessful) {
+                                    val body = response.body
+                                    if (body != null) {
+                                        successfulStreams.incrementAndGet()
+                                        val inputStream: InputStream = body.byteStream()
+                                        val buffer = ByteArray(32768)
+                                        var bytesRead: Int
+                                        while (inputStream.read(buffer).also { bytesRead = it } != -1 && isRunning.get()) {
+                                            totalBytesRead.addAndGet(bytesRead.toLong())
+                                            if (System.currentTimeMillis() - startTime >= durationLimit) break
+                                        }
                                     }
+                                } else {
+                                    Log.e("NetworkSpeed", "Download stream failed: HTTP ${response.code}")
                                 }
-                            } else {
-                                Log.e("NetworkSpeed", "Download stream failed with status: ${response.code}")
                             }
+                        } finally {
+                            activeCalls.remove(call)
                         }
                     } catch (e: Exception) {
-                        Log.e("NetworkSpeed", "Download stream exception", e)
+                        if (isRunning.get()) Log.e("NetworkSpeed", "Download stream exception", e)
                     } finally {
                         latch.countDown()
                     }
                 }
             }
 
-            // Monitor progress and report updates to JS thread
             var lastUpdate = System.currentTimeMillis()
-            while (isRunning) {
+            while (isRunning.get()) {
                 val now = System.currentTimeMillis()
                 val elapsed = now - startTime
-
-                if (elapsed >= durationLimit || latch.count == 0L) {
-                    break
-                }
+                if (elapsed >= durationLimit || latch.count == 0L) break
 
                 if (now - lastUpdate > 150) {
                     val speedMbps = calculateSpeedMbps(totalBytesRead.get(), elapsed)
-                    val progress = elapsed.toFloat() / durationLimit
                     sendEvent(
                         "onSpeedTestProgress",
                         mapOf(
                             "type" to "download",
                             "speedMbps" to speedMbps,
-                            "progress" to progress,
+                            "progress" to (elapsed.toFloat() / durationLimit),
                         ),
                     )
                     lastUpdate = now
@@ -242,106 +348,142 @@ class NetworkSpeedModule : Module() {
                 Thread.sleep(100)
             }
 
-            // Clean up and shutdown executors
             downloadExecutor.shutdownNow()
+            latencyProbe.shutdownNow()
             try {
                 downloadExecutor.awaitTermination(2, TimeUnit.SECONDS)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
             }
 
-            val finalElapsed = System.currentTimeMillis() - startTime
-            val finalSpeed = calculateSpeedMbps(totalBytesRead.get(), finalElapsed)
-            sendEvent(
-                "onSpeedTestFinished",
-                mapOf(
-                    "type" to "download",
-                    "averageSpeedMbps" to finalSpeed,
-                ),
-            )
+            if (!isRunning.get()) return false
+            if (successfulStreams.get() == 0L || totalBytesRead.get() == 0L) return false
+
+            val finalSpeed = calculateSpeedMbps(totalBytesRead.get(), System.currentTimeMillis() - startTime)
+            sendEvent("onSpeedTestFinished", mapOf("type" to "download", "averageSpeedMbps" to finalSpeed))
+            return true
         } catch (e: Exception) {
-            Log.e("NetworkSpeed", "Download test overall error", e)
-            sendEvent("onSpeedTestFinished", mapOf("type" to "download", "averageSpeedMbps" to 0.0))
+            Log.e("NetworkSpeed", "Download test error", e)
+            downloadExecutor.shutdownNow()
+            latencyProbe.shutdownNow()
+            return false
         }
     }
 
-    private fun runUploadTest(url: String) {
-        val sizeInBytes = 25 * 1024 * 1024 // 25MB buffer to avoid running out of bytes quickly
+    private fun runUploadTest(
+        url: String,
+        isMulti: Boolean,
+    ): Boolean {
+        val isWifi = isWifiConnection()
+        val threadCount = if (isMulti) (if (isWifi) 4 else 2) else 1
+        val uploadExecutor = Executors.newFixedThreadPool(threadCount)
+        val latencyProbe = startLoadedLatencyProbe("upload", url)
+
         val uploadBuffer = ByteArray(16384)
-        val totalBytesWritten = AtomicLong(0L)
-        val startTime = System.currentTimeMillis()
-        val durationLimit = 8000
+        val measuredBytes = AtomicLong(0L)
+        val measuredStartMs = AtomicLong(0L)
+        val successfulStreams = AtomicLong(0L)
+        val overallStartTime = System.currentTimeMillis()
+        val warmupMs = 500L
+        val durationLimit = 8000L
+        val latch = CountDownLatch(threadCount)
 
-        val requestBody =
-            object : RequestBody() {
-                override fun contentType(): MediaType? = "application/octet-stream".toMediaTypeOrNull()
+        try {
+            for (i in 0 until threadCount) {
+                uploadExecutor.execute {
+                    val requestBody =
+                        object : RequestBody() {
+                            override fun contentType(): MediaType? = "application/octet-stream".toMediaTypeOrNull()
 
-                override fun contentLength(): Long = -1L // use chunked encoding to avoid ProtocolException on early exit
+                            override fun contentLength(): Long = -1L
 
-                override fun writeTo(sink: okio.BufferedSink) {
-                    val bodyStartTime = System.currentTimeMillis()
-                    var lastUpdate = System.currentTimeMillis()
-                    val chunkSize = 16384
+                            override fun writeTo(sink: okio.BufferedSink) {
+                                val streamStart = System.currentTimeMillis()
+                                while (isRunning.get()) {
+                                    val now = System.currentTimeMillis()
+                                    val elapsed = now - streamStart
+                                    if (elapsed >= durationLimit) break
 
-                    while (isRunning) {
-                        val now = System.currentTimeMillis()
-                        val elapsed = now - bodyStartTime
-                        if (elapsed >= durationLimit) break
+                                    sink.write(uploadBuffer, 0, uploadBuffer.size)
+                                    sink.flush()
 
-                        sink.write(uploadBuffer, 0, chunkSize)
-                        sink.flush()
-                        totalBytesWritten.addAndGet(chunkSize.toLong())
-
-                        if (now - lastUpdate > 150) {
-                            val speedMbps = calculateSpeedMbps(totalBytesWritten.get(), elapsed)
-                            val progress = elapsed.toFloat() / durationLimit
-                            sendEvent(
-                                "onSpeedTestProgress",
-                                mapOf(
-                                    "type" to "upload",
-                                    "speedMbps" to speedMbps,
-                                    "progress" to progress,
-                                ),
-                            )
-                            lastUpdate = now
+                                    // Ignore initial TCP slow-start & buffer fill burst
+                                    if (now - overallStartTime >= warmupMs) {
+                                        measuredStartMs.compareAndSet(0L, now)
+                                        measuredBytes.addAndGet(uploadBuffer.size.toLong())
+                                    }
+                                }
+                            }
                         }
+
+                    try {
+                        val request =
+                            Request
+                                .Builder()
+                                .url(url)
+                                .post(requestBody)
+                                .build()
+                        val call = client.newCall(request)
+                        activeCalls.add(call)
+                        try {
+                            call.execute().use { response ->
+                                if (response.isSuccessful) {
+                                    successfulStreams.incrementAndGet()
+                                } else {
+                                    Log.e("NetworkSpeed", "Upload stream failed: HTTP ${response.code}")
+                                }
+                            }
+                        } finally {
+                            activeCalls.remove(call)
+                        }
+                    } catch (e: Exception) {
+                        if (isRunning.get()) Log.e("NetworkSpeed", "Upload stream exception", e)
+                    } finally {
+                        latch.countDown()
                     }
                 }
             }
 
-        val request =
-            Request
-                .Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
-        try {
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val finalElapsed = System.currentTimeMillis() - startTime
-                    val finalSpeed = calculateSpeedMbps(totalBytesWritten.get(), finalElapsed)
+            var lastUpdate = System.currentTimeMillis()
+            while (isRunning.get()) {
+                val now = System.currentTimeMillis()
+                val elapsed = now - overallStartTime
+                if (elapsed >= durationLimit + warmupMs || latch.count == 0L) break
+
+                val mStart = measuredStartMs.get()
+                if (mStart > 0L && now - lastUpdate > 150) {
+                    val speedMbps = calculateSpeedMbps(measuredBytes.get(), now - mStart)
                     sendEvent(
-                        "onSpeedTestFinished",
+                        "onSpeedTestProgress",
                         mapOf(
                             "type" to "upload",
-                            "averageSpeedMbps" to finalSpeed,
+                            "speedMbps" to speedMbps,
+                            "progress" to (elapsed.toFloat() / (durationLimit + warmupMs)).coerceIn(0f, 1f),
                         ),
                     )
-                } else {
-                    Log.e("NetworkSpeed", "Upload request failed with status: ${response.code}")
-                    throw IOException("Upload failed with status code ${response.code}")
+                    lastUpdate = now
                 }
+                Thread.sleep(100)
             }
+
+            uploadExecutor.shutdownNow()
+            latencyProbe.shutdownNow()
+            try {
+                uploadExecutor.awaitTermination(2, TimeUnit.SECONDS)
+            } catch (_: Exception) {
+            }
+
+            if (!isRunning.get()) return false
+            val mStart = measuredStartMs.get()
+            if (mStart == 0L || measuredBytes.get() == 0L) return false
+
+            val finalSpeed = calculateSpeedMbps(measuredBytes.get(), System.currentTimeMillis() - mStart)
+            sendEvent("onSpeedTestFinished", mapOf("type" to "upload", "averageSpeedMbps" to finalSpeed))
+            return true
         } catch (e: Exception) {
-            Log.e("NetworkSpeed", "Upload test overall error", e)
-            val finalElapsed = System.currentTimeMillis() - startTime
-            val finalSpeed = calculateSpeedMbps(totalBytesWritten.get(), finalElapsed)
-            sendEvent(
-                "onSpeedTestFinished",
-                mapOf(
-                    "type" to "upload",
-                    "averageSpeedMbps" to if (finalSpeed > 0) finalSpeed else 0.0,
-                ),
-            )
+            Log.e("NetworkSpeed", "Upload test error", e)
+            uploadExecutor.shutdownNow()
+            latencyProbe.shutdownNow()
+            return false
         }
     }
 

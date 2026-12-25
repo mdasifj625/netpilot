@@ -1,7 +1,6 @@
-import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, FlatList, ActivityIndicator } from "react-native";
-import Svg, { Polyline } from "react-native-svg";
-import { resolveMacVendor } from "../../utils/macVendors";
+import React, { useState } from "react";
+import { View, Text, ScrollView, TouchableOpacity, FlatList, ActivityIndicator, TextInput, Alert } from "react-native";
+import Svg, { Polyline, Rect, Text as SvgText } from "react-native-svg";
 import {
   Wifi,
   Network,
@@ -22,14 +21,48 @@ import {
   Unlock,
   Shield,
   ShieldAlert,
+  Power,
 } from "lucide-react-native";
-
+import { isRandomizedMac, resolveMacVendor } from "../../utils/macVendors";
+import { parseWifiSecurity } from "../../utils/networkMath";
 import { useWifiViewModel } from "../../features/wifi/useWifiViewModel";
+
+const PORT_NAMES: Record<number, string> = {
+  21: "FTP",
+  22: "SSH",
+  23: "Telnet",
+  25: "SMTP",
+  53: "DNS",
+  80: "HTTP",
+  111: "RPC",
+  139: "NetBIOS",
+  443: "HTTPS",
+  445: "SMB",
+  548: "AFP",
+  554: "RTSP",
+  631: "IPP/Print",
+  1883: "MQTT",
+  1900: "SSDP",
+  3306: "MySQL",
+  3389: "RDP",
+  5000: "UPnP",
+  5353: "mDNS",
+  5432: "PostgreSQL",
+  5555: "Android ADB",
+  6379: "Redis",
+  8000: "Dev Web",
+  8080: "Web Alt",
+  8081: "Metro",
+  8123: "Home Assistant",
+  8443: "HTTPS Alt",
+  9100: "JetDirect",
+  27017: "MongoDB",
+  32400: "Plex",
+};
 
 const getDeviceIcon = (hostname: string | null) => {
   if (!hostname) return <Cpu size={16} color="#818cf8" />;
   const host = hostname.toLowerCase();
-
   if (host.includes("gateway") || host.includes("router") || host.includes("modem") || host.includes("ap")) {
     return <Router size={16} color="#0ea5e9" />;
   }
@@ -42,12 +75,8 @@ const getDeviceIcon = (hostname: string | null) => {
   ) {
     return <Smartphone size={16} color="#34d399" />;
   }
-  if (host.includes("ipad") || host.includes("tablet")) {
-    return <Tablet size={16} color="#a78bfa" />;
-  }
-  if (host.includes("tv") || host.includes("cast") || host.includes("player")) {
-    return <Tv size={16} color="#f472b6" />;
-  }
+  if (host.includes("ipad") || host.includes("tablet")) return <Tablet size={16} color="#a78bfa" />;
+  if (host.includes("tv") || host.includes("cast") || host.includes("player")) return <Tv size={16} color="#f472b6" />;
   if (
     host.includes("macbook") ||
     host.includes("pc") ||
@@ -70,10 +99,18 @@ export default function WifiScreen() {
     connectedInfo,
     scanResults,
     isWifiScanning,
+    lastScannedAt,
+    scanThrottled,
+    handleManualWifiScan,
+    subnetCidr,
     lanDevices,
     selectedIp,
     openPorts,
     isScanningPorts,
+    customPortInput,
+    setCustomPortInput,
+    handleProbeCustomPorts,
+    handleWakeOnLan,
     signalHistory,
     handleDevicePress,
     lanProgress,
@@ -83,6 +120,8 @@ export default function WifiScreen() {
     handleStartLanScan,
     channelInfo,
   } = useWifiViewModel();
+
+  const [wolMac, setWolMac] = useState("");
 
   const renderPortAudit = () => {
     if (isScanningPorts) {
@@ -94,65 +133,59 @@ export default function WifiScreen() {
       );
     }
 
-    if (openPorts.length > 0) {
-      return (
-        <View className="flex-row flex-wrap gap-2 mt-1">
-          {openPorts.map((port) => {
-            const portNames: Record<number, string> = {
-              21: "FTP",
-              22: "SSH",
-              23: "Telnet",
-              25: "SMTP",
-              53: "DNS",
-              80: "HTTP",
-              111: "RPC",
-              139: "NetBIOS",
-              443: "HTTPS",
-              445: "SMB",
-              631: "IPP/Print",
-              3306: "MySQL",
-              3389: "RDP",
-              5000: "UPnP",
-              5432: "PostgreSQL",
-              5555: "Android ADB",
-              6379: "Redis",
-              8000: "Dev Web",
-              8080: "Web Alt",
-              8081: "Metro Bundler",
-              8443: "HTTPS Alt",
-              27017: "MongoDB",
-            };
-            return (
+    return (
+      <View style={{ gap: 10 }}>
+        {openPorts.length > 0 ? (
+          <View className="flex-row flex-wrap gap-2 mt-1">
+            {openPorts.map((port) => (
               <View
                 key={port}
                 className="px-3 py-1.5 rounded-xl border flex-row items-center gap-1.5 bg-emerald-500/10 border-emerald-500/25"
               >
                 <View className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <Text className="font-bold text-[9px] uppercase tracking-wider text-emerald-400">
-                  {port} • {portNames[port] || "Open"}
+                  {port} • {PORT_NAMES[port] || "Open"}
                 </Text>
               </View>
-            );
-          })}
-        </View>
-      );
-    }
+            ))}
+          </View>
+        ) : (
+          <View className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 items-center mt-1 flex-row justify-center gap-2">
+            <Shield size={14} color="#10b981" />
+            <Text className="text-slate-400 font-semibold text-[10px]">No scanned ports open</Text>
+          </View>
+        )}
 
-    return (
-      <View className="bg-slate-900 border border-slate-800 rounded-xl p-3 items-center mt-1">
-        <Shield size={16} color="#10b981" className="mb-1.5" />
-        <Text className="text-slate-400 font-semibold text-[10px]">No common ports open (Secure)</Text>
+        <View className="flex-row gap-2 pt-1">
+          <TextInput
+            value={customPortInput}
+            onChangeText={setCustomPortInput}
+            placeholder="Custom ports e.g. 8096,9000"
+            placeholderTextColor="#475569"
+            keyboardType="numbers-and-punctuation"
+            className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-slate-200 font-mono text-[10px]"
+          />
+          <TouchableOpacity
+            onPress={handleProbeCustomPorts}
+            className="bg-sky-500/20 border border-sky-500/40 px-3 rounded-xl items-center justify-center"
+          >
+            <Text className="text-sky-400 font-bold text-[10px] uppercase">Probe</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   };
 
+  const connectedAp = connectedInfo?.bssid ? scanResults.find((r) => r.bssid === connectedInfo.bssid) : undefined;
+  const connectedSecurity = connectedAp ? parseWifiSecurity(connectedAp.capabilities) : null;
+  const maxChannelWeight = Math.max(1, ...channelInfo.channels.map((ch) => channelInfo.weights[ch] || 0));
+
   return (
     <View style={{ flex: 1, backgroundColor: "transparent" }} className="flex-1">
       <View style={{ flex: 1 }}>
-        {/* Precise Location Explainer Card */}
         {permissionGranted === false && (
           <View
-            className="bg-slate-900 border border-amber-500/35 rounded-3xl p-5 mx-4 mt-6 shadow-lg"
+            className="bg-slate-900 border border-amber-500/35 rounded-3xl p-5 mx-4 mt-5 shadow-lg"
             style={{ gap: 12 }}
           >
             <View className="flex-row items-center gap-2.5">
@@ -160,23 +193,21 @@ export default function WifiScreen() {
               <Text className="text-sm font-bold text-amber-200">Precise Location Required</Text>
             </View>
             <Text className="text-slate-400 text-xs leading-relaxed">
-              Android restricts apps from reading WiFi access points or signal metrics unless you authorize Precise
-              Location access. Your data is 100% private.
+              Android restricts Wi-Fi scanning and BSSID access unless Precise Location is granted. Your data stays 100%
+              local.
             </Text>
             <TouchableOpacity
               onPress={requestPermission}
-              className="bg-amber-500 py-2.5 rounded-xl items-center justify-center active:bg-amber-600 mt-2"
+              className="bg-amber-500 py-2.5 rounded-xl items-center justify-center active:bg-amber-600 mt-1"
             >
-              <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
-                Enable Location Settings
-              </Text>
+              <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">Enable Location Access</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {/* Sub Tabs Toggle */}
         <View
-          className={`flex-row mx-4 bg-slate-900 border border-slate-800 rounded-xl p-1 ${permissionGranted === false ? "mt-4" : "mt-6"}`}
+          className={`flex-row mx-4 bg-slate-900 border border-slate-800 rounded-xl p-1 ${permissionGranted === false ? "mt-4" : "mt-5"}`}
         >
           <TouchableOpacity
             onPress={() => setActiveTab("wifi")}
@@ -200,8 +231,8 @@ export default function WifiScreen() {
         </View>
 
         {activeTab === "wifi" ? (
-          <ScrollView className="flex-1 px-4 mt-4" contentContainerStyle={{ paddingBottom: 24, gap: 20 }}>
-            {/* Connected Wifi Details */}
+          <ScrollView className="flex-1 px-4 mt-4" contentContainerStyle={{ paddingBottom: 28, gap: 18 }}>
+            {/* Connected Wifi Card */}
             {connectedInfo?.ssid ? (
               <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg">
                 <View className="flex-row justify-between items-center mb-4 border-b border-slate-800/50 pb-3">
@@ -212,7 +243,6 @@ export default function WifiScreen() {
                   <Text className="text-slate-400 font-mono text-xs">{connectedInfo.bssid}</Text>
                 </View>
 
-                {/* Signal Strength Metaphor Bar */}
                 {connectedInfo.level != null && (
                   <View className="mb-4 bg-slate-950/40 border border-slate-800/40 p-3.5 rounded-2xl">
                     <View className="flex-row justify-between items-center mb-2">
@@ -243,7 +273,7 @@ export default function WifiScreen() {
                     <View className="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
                       <View
                         style={{
-                          width: `${Math.max(0, Math.min(100, (connectedInfo.level + 100) * 1.66))}%`, // Maps -100..-40 to 0..100%
+                          width: `${Math.max(0, Math.min(100, (connectedInfo.level + 100) * 1.66))}%`,
                         }}
                         className={`h-full ${
                           connectedInfo.level >= -55
@@ -257,20 +287,19 @@ export default function WifiScreen() {
                       />
                     </View>
 
-                    {/* Sweet Spot Graph */}
                     {signalHistory.length > 2 && (
                       <View className="mt-4 border-t border-slate-800/40 pt-3">
                         <Text className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
                           Signal Sweet Spot Finder
                         </Text>
                         <View className="h-12 bg-slate-950 rounded-xl overflow-hidden justify-end">
-                          <Svg width="100%" height="100%" preserveAspectRatio="none">
+                          <Svg width="100%" height="100%" viewBox="0 0 300 48" preserveAspectRatio="none">
                             <Polyline
                               points={signalHistory
                                 .map((val, idx) => {
-                                  const x = (idx / (Math.max(30, signalHistory.length) - 1)) * 300; // approximate width scale
+                                  const x = (idx / (Math.max(2, signalHistory.length) - 1)) * 300;
                                   const normalized = Math.max(0, Math.min(100, (val + 100) * 1.66));
-                                  const y = 48 - (normalized / 100) * 48;
+                                  const y = 46 - (normalized / 100) * 42;
                                   return `${x},${y}`;
                                 })
                                 .join(" ")}
@@ -290,9 +319,6 @@ export default function WifiScreen() {
                             />
                           </Svg>
                         </View>
-                        <Text className="text-[9px] text-slate-500 mt-1.5 text-center italic">
-                          Walk around to find the best signal peak.
-                        </Text>
                       </View>
                     )}
                   </View>
@@ -306,25 +332,16 @@ export default function WifiScreen() {
                   <View className="flex-row justify-between">
                     <Text className="text-slate-500 text-xs font-semibold">Security</Text>
                     <View className="flex-row items-center gap-1.5">
-                      {(() => {
-                        const connectedAp = scanResults.find((r) => r.bssid === connectedInfo.bssid);
-                        const isSecure = connectedAp
-                          ? !connectedAp.capabilities.toLowerCase().includes("none") &&
-                            !connectedAp.capabilities.toLowerCase().includes("open")
-                          : true;
-                        return (
-                          <>
-                            {isSecure ? (
-                              <Shield size={12} color="#10b981" />
-                            ) : (
-                              <ShieldAlert size={12} color="#f43f5e" />
-                            )}
-                            <Text className={`text-xs font-bold ${isSecure ? "text-emerald-400" : "text-rose-400"}`}>
-                              {isSecure ? "Secured Network" : "Open Network (Insecure)"}
-                            </Text>
-                          </>
-                        );
-                      })()}
+                      {connectedSecurity?.isWeak ? (
+                        <ShieldAlert size={12} color="#f43f5e" />
+                      ) : (
+                        <Shield size={12} color="#10b981" />
+                      )}
+                      <Text
+                        className={`text-xs font-bold ${connectedSecurity?.isWeak ? "text-rose-400" : "text-emerald-400"}`}
+                      >
+                        {connectedSecurity?.label ?? "Unknown"}
+                      </Text>
                     </View>
                   </View>
                   <View className="flex-row justify-between">
@@ -348,92 +365,133 @@ export default function WifiScreen() {
                 <Wifi size={24} color="#64748b" />
                 <View>
                   <Text className="text-slate-200 font-bold text-sm">Not Connected to WiFi</Text>
-                  <Text className="text-slate-500 text-xs">Connect to a router to see channel ratings</Text>
+                  <Text className="text-slate-500 text-xs">Connect to a router to inspect link metrics</Text>
                 </View>
               </View>
             )}
 
-            {/* Recommended Channels */}
+            {/* RSSI-Weighted Channel Congestion Chart */}
             {scanResults.length > 0 && (
               <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-lg">
-                <View className="flex-row items-center gap-2 mb-3">
-                  <Sliders size={18} color="#0ea5e9" />
-                  <Text className="text-sm font-bold text-slate-200">Channel Assessment ({channelInfo.band})</Text>
+                <View className="flex-row items-center justify-between mb-3">
+                  <View className="flex-row items-center gap-2">
+                    <Sliders size={18} color="#0ea5e9" />
+                    <Text className="text-sm font-bold text-slate-200">Channel Spectrum ({channelInfo.band})</Text>
+                  </View>
+                  <View className="bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                    <Text className="text-emerald-400 font-black text-[10px]">Best: Ch {channelInfo.recommended}</Text>
+                  </View>
                 </View>
 
-                <Text className="text-slate-400 text-xs mb-4 leading-relaxed">
-                  {channelInfo.band === "5 GHz"
-                    ? "Assesses congestion on common 5 GHz channels. Recommends the channel block with the least neighboring traffic."
-                    : "Channels 1, 6, and 11 do not overlap on 2.4 GHz. Recommends the channel with the lowest count of neighboring networks."}
+                <Text className="text-slate-400 text-[11px] mb-3 leading-relaxed">
+                  RSSI-weighted congestion score (strong nearby APs weigh more than faint distant networks).
                 </Text>
 
-                <View className="bg-slate-950/40 rounded-2xl border border-slate-800/50 p-4" style={{ gap: 12 }}>
-                  <View className="flex-row justify-between items-center">
-                    <Text className="text-slate-300 font-medium text-xs">Recommended Channel</Text>
-                    <View className="bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-                      <Text className="text-emerald-400 font-black text-xs">Channel {channelInfo.recommended}</Text>
-                    </View>
-                  </View>
-
-                  <View className="border-t border-slate-800/50 pt-2.5" style={{ gap: 8 }}>
-                    {channelInfo.channels.map((ch) => (
-                      <View key={ch} className="flex-row justify-between items-center">
-                        <Text className="text-slate-500 text-xs">Ch {ch} neighbors</Text>
-                        <Text className="text-slate-300 font-semibold text-xs">{channelInfo.scores[ch]} APs</Text>
-                      </View>
-                    ))}
-                  </View>
+                <View className="bg-slate-950/50 rounded-2xl border border-slate-800/50 p-3">
+                  <Svg width="100%" height={110} viewBox="0 0 320 110">
+                    {channelInfo.channels.map((ch, idx) => {
+                      const weight = channelInfo.weights[ch] || 0;
+                      const slotW = 320 / channelInfo.channels.length;
+                      const barW = Math.min(28, slotW * 0.62);
+                      const barH = Math.max(4, (weight / maxChannelWeight) * 68);
+                      const x = idx * slotW + (slotW - barW) / 2;
+                      const y = 84 - barH;
+                      const isBest = ch === channelInfo.recommended;
+                      return (
+                        <React.Fragment key={ch}>
+                          <Rect
+                            x={x}
+                            y={y}
+                            width={barW}
+                            height={barH}
+                            rx={4}
+                            fill={isBest ? "#10b981" : weight > maxChannelWeight * 0.65 ? "#f43f5e" : "#0ea5e9"}
+                            opacity={weight === 0 ? 0.25 : 0.9}
+                          />
+                          <SvgText
+                            x={x + barW / 2}
+                            y={100}
+                            fill={isBest ? "#34d399" : "#94a3b8"}
+                            fontSize={channelInfo.channels.length > 8 ? 7.5 : 10}
+                            fontWeight="bold"
+                            textAnchor="middle"
+                          >
+                            {ch}
+                          </SvgText>
+                        </React.Fragment>
+                      );
+                    })}
+                  </Svg>
                 </View>
               </View>
             )}
 
-            {/* Scanned Access Points */}
-            <View className="flex-row justify-between items-center">
-              <Text className="text-xs font-semibold text-slate-500 uppercase tracking-widest px-1">
-                Discovered Networks
-              </Text>
+            {/* Header + Working Scan Button */}
+            <View className="flex-row justify-between items-center px-1">
+              <View>
+                <Text className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
+                  Discovered Networks ({scanResults.length})
+                </Text>
+                {lastScannedAt > 0 && (
+                  <Text className="text-[10px] text-slate-600 mt-0.5">
+                    Updated{" "}
+                    {new Date(lastScannedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })}
+                    {scanThrottled ? " • Android scan throttled" : ""}
+                  </Text>
+                )}
+              </View>
               <TouchableOpacity
-                onPress={() => {}} // Could wire to a force update function
+                onPress={handleManualWifiScan}
                 disabled={isWifiScanning}
-                className="flex-row items-center gap-1.5"
+                className="flex-row items-center gap-1.5 bg-slate-900 border border-slate-700 active:bg-slate-800 px-3 py-1.5 rounded-full"
               >
                 {isWifiScanning ? (
                   <ActivityIndicator size="small" color="#38bdf8" style={{ transform: [{ scale: 0.7 }] }} />
                 ) : (
-                  <RefreshCw size={12} color="#94a3b8" />
+                  <RefreshCw size={12} color="#38bdf8" />
                 )}
-                <Text className="text-xs text-slate-400 font-medium">{isWifiScanning ? "Scanning..." : "Scan"}</Text>
+                <Text className="text-xs text-sky-400 font-bold">{isWifiScanning ? "Scanning" : "Scan"}</Text>
               </TouchableOpacity>
             </View>
 
             {scanResults.length > 0 ? (
               <View style={{ gap: 12 }}>
                 {scanResults.map((item) => {
-                  const isOpen =
-                    item.capabilities.toLowerCase().includes("none") ||
-                    item.capabilities.toLowerCase().includes("open");
+                  const sec = parseWifiSecurity(item.capabilities);
+                  const vendor = resolveMacVendor(item.bssid);
+                  const randomized = !vendor && isRandomizedMac(item.bssid);
                   return (
                     <View key={item.bssid} className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-md">
                       <View className="flex-row items-center justify-between">
                         <View className="flex-1 pr-3">
                           <View className="flex-row items-center gap-2 mb-0.5">
-                            {isOpen ? <Unlock size={14} color="#f43f5e" /> : <Lock size={14} color="#10b981" />}
+                            {sec.isOpen ? <Unlock size={14} color="#f43f5e" /> : <Lock size={14} color="#10b981" />}
                             <Text className="text-slate-200 font-bold text-sm" numberOfLines={1}>
                               {item.ssid || "Hidden Network"}
                             </Text>
                           </View>
-                          <Text className="text-slate-500 font-mono text-[10px] mt-0.5 mb-1.5">{item.bssid}</Text>
-                          <View className="flex-row gap-2 items-center flex-wrap">
-                            <Text className="text-sky-500 font-bold text-[10px] px-1.5 py-0.5 bg-sky-500/10 rounded-md">
+                          <Text className="text-slate-500 font-mono text-[10px] mt-0.5 mb-1.5">
+                            {item.bssid}
+                            {vendor ? ` • ${vendor}` : randomized ? " • Private MAC" : ""}
+                          </Text>
+                          <View className="flex-row gap-1.5 items-center flex-wrap">
+                            <Text className="text-sky-400 font-bold text-[10px] px-1.5 py-0.5 bg-sky-500/10 rounded-md">
                               Ch {item.channel}
+                              {item.channelWidthMhz ? ` (${item.channelWidthMhz}MHz)` : ""}
                             </Text>
                             <Text className="text-indigo-400 font-semibold text-[10px] px-1.5 py-0.5 bg-indigo-500/10 rounded-md">
                               {item.wifiStandard}
                             </Text>
                             <Text
-                              className={`font-bold text-[10px] px-1.5 py-0.5 rounded-md ${isOpen ? "bg-rose-500/10 text-rose-400" : "bg-emerald-500/10 text-emerald-400"}`}
+                              className={`font-bold text-[10px] px-1.5 py-0.5 rounded-md ${
+                                sec.isWeak ? "bg-rose-500/10 text-rose-400" : "bg-emerald-500/10 text-emerald-400"
+                              }`}
                             >
-                              {isOpen ? "Open" : "Secured"}
+                              {sec.label}
                             </Text>
                           </View>
                         </View>
@@ -458,40 +516,35 @@ export default function WifiScreen() {
                 })}
               </View>
             ) : (
-              <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 items-center justify-center py-12">
-                {isWifiScanning ? (
-                  <>
-                    <ActivityIndicator size="small" color="#0ea5e9" className="mb-3" />
-                    <Text className="text-slate-400 text-xs">Scanning surrounding WiFi access points...</Text>
-                  </>
-                ) : (
-                  <>
-                    <Wifi size={32} color="#475569" className="mb-3" />
-                    <Text className="text-slate-400 font-semibold text-sm">No Networks Found</Text>
-                    <Text className="text-slate-500 text-xs text-center mt-1 max-w-[240px]">
-                      Tap the Scan button above to search for nearby access points manually.
-                    </Text>
-                  </>
-                )}
+              <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 items-center justify-center py-12">
+                <Wifi size={32} color="#475569" className="mb-3" />
+                <Text className="text-slate-400 font-semibold text-sm">No Networks Cached</Text>
+                <Text className="text-slate-500 text-xs text-center mt-1 max-w-[240px]">
+                  Tap Scan above to search for nearby Wi-Fi access points.
+                </Text>
               </View>
             )}
           </ScrollView>
         ) : (
-          // LAN Devices Scanner Tab
           <View className="flex-1 px-4 mt-4">
-            <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 shadow-lg">
-              <View className="flex-row justify-between items-center mb-4">
-                <View className="flex-row items-center gap-2">
-                  <Network size={18} color="#818cf8" />
-                  <Text className="text-sm font-bold text-slate-200">Local Network Discovery</Text>
+            <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-4 shadow-lg">
+              <View className="flex-row justify-between items-center mb-3">
+                <View>
+                  <View className="flex-row items-center gap-2">
+                    <Network size={18} color="#818cf8" />
+                    <Text className="text-sm font-bold text-slate-200">Local Network Discovery</Text>
+                  </View>
+                  {subnetCidr && (
+                    <Text className="text-slate-500 font-mono text-[10px] mt-1">Subnet: {subnetCidr}</Text>
+                  )}
                 </View>
                 {isLanScanning && (
-                  <Text className="text-slate-400 font-mono text-[10px]">{(lanProgress * 100).toFixed(0)}%</Text>
+                  <Text className="text-slate-400 font-mono text-xs">{(lanProgress * 100).toFixed(0)}%</Text>
                 )}
               </View>
 
               {isLanScanning && (
-                <View className="w-full bg-slate-950/40 border border-slate-800/40 h-2.5 rounded-full overflow-hidden mb-5">
+                <View className="w-full bg-slate-950/40 border border-slate-800/40 h-2.5 rounded-full overflow-hidden mb-4">
                   <View style={{ width: `${lanProgress * 100}%` }} className="h-full bg-indigo-500" />
                 </View>
               )}
@@ -506,9 +559,34 @@ export default function WifiScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* List of Discovered Hosts */}
+            {/* Wake-on-LAN */}
+            <View className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 mb-4 flex-row items-center gap-2">
+              <Power size={15} color="#a78bfa" />
+              <TextInput
+                value={wolMac}
+                onChangeText={setWolMac}
+                placeholder="Wake-on-LAN MAC (AA:BB:CC:DD:EE:FF)"
+                placeholderTextColor="#475569"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                className="flex-1 text-slate-200 font-mono text-[11px]"
+              />
+              <TouchableOpacity
+                onPress={() => {
+                  if (!wolMac.trim()) {
+                    Alert.alert("MAC Required", "Enter target MAC address to send magic packet.");
+                    return;
+                  }
+                  handleWakeOnLan(wolMac);
+                }}
+                className="bg-indigo-500/20 border border-indigo-500/40 px-3 py-1.5 rounded-lg"
+              >
+                <Text className="text-indigo-300 font-bold text-[10px] uppercase">Wake</Text>
+              </TouchableOpacity>
+            </View>
+
             <Text className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3 px-1">
-              Active Discovered Devices ({lanDevices.length})
+              Active Devices ({lanDevices.length})
             </Text>
 
             {lanDevices.length > 0 ? (
@@ -530,23 +608,22 @@ export default function WifiScreen() {
                             {getDeviceIcon(item.hostname)}
                           </View>
                           <View className="flex-1">
-                            <Text className="text-slate-200 font-bold text-sm">{item.ip}</Text>
+                            <Text className="text-slate-200 font-bold text-sm font-mono">{item.ip}</Text>
                             <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
                               {item.hostname || "Unknown Host"}
                             </Text>
                           </View>
                         </View>
-
                         <View className="items-end">
-                          <Text className="text-indigo-400 font-bold text-xs">{item.ping.toFixed(1)} ms</Text>
-                          <Text className="text-slate-500 text-[9px] font-semibold mt-0.5">Response Time</Text>
+                          <Text className="text-indigo-400 font-bold text-xs font-mono">{item.ping.toFixed(1)} ms</Text>
+                          <Text className="text-slate-500 text-[9px] font-semibold mt-0.5">RTT</Text>
                         </View>
                       </View>
 
                       {isSelected && (
                         <View className="mt-4 pt-3.5 border-t border-slate-800/60" style={{ gap: 8 }}>
                           <Text className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                            Deep Port Audit (20 Common Services)
+                            Port Audit (30 Common Services)
                           </Text>
                           {renderPortAudit()}
                         </View>
@@ -558,9 +635,9 @@ export default function WifiScreen() {
             ) : (
               <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5 mb-5 items-center justify-center py-16 flex-1">
                 <Globe size={32} color="#475569" className="mb-3" />
-                <Text className="text-slate-400 font-semibold text-sm text-center">No Devices Scanned</Text>
+                <Text className="text-slate-400 font-semibold text-sm text-center">No Devices Discovered</Text>
                 <Text className="text-slate-500 text-xs text-center mt-1.5 max-w-[240px]">
-                  Click Start LAN Discovery to map and ping all devices connected to this local router.
+                  Tap Start LAN Discovery to sweep the active subnet and inspect open ports.
                 </Text>
               </View>
             )}

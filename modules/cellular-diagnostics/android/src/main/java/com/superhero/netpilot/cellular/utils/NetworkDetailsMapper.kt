@@ -3,9 +3,16 @@ package com.superhero.netpilot.cellular.utils
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.TrafficStats
+import android.os.Build
 
 object NetworkDetailsMapper {
     fun getNetworkDetailsMap(context: Context): Map<String, Any?> {
+        val totalRx = TrafficStats.getTotalRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
+        val totalTx = TrafficStats.getTotalTxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
+        val mobileRx = TrafficStats.getMobileRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
+        val mobileTx = TrafficStats.getMobileTxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
+
         val result =
             mutableMapOf<String, Any?>(
                 "ipAddress" to null,
@@ -15,13 +22,31 @@ object NetworkDetailsMapper {
                 "subnetPrefix" to null,
                 "ipv6Address" to null,
                 "interfaceName" to null,
+                "activeTransport" to "none",
+                "isMetered" to false,
+                "supportedAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"),
+                "rxBytes" to totalRx?.toDouble(),
+                "txBytes" to totalTx?.toDouble(),
+                "mobileRxBytes" to mobileRx?.toDouble(),
+                "mobileTxBytes" to mobileTx?.toDouble(),
             )
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNetwork = cm.activeNetwork
             if (activeNetwork != null) {
                 val caps = cm.getNetworkCapabilities(activeNetwork)
-                result["vpnActive"] = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false
+                val isVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false
+                result["vpnActive"] = isVpn
+                result["isMetered"] = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)?.not() ?: false
+
+                result["activeTransport"] =
+                    when {
+                        caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+                        caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+                        caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+                        isVpn -> "vpn"
+                        else -> "other"
+                    }
 
                 val linkProperties = cm.getLinkProperties(activeNetwork)
                 if (linkProperties != null) {
@@ -43,14 +68,13 @@ object NetworkDetailsMapper {
                             ?.address
                             ?.hostAddress
                             ?.split("%")
-                            ?.get(0) // Remove scope id
+                            ?.get(0)
 
                     result["interfaceName"] = linkProperties.interfaceName
 
                     val dnsList =
                         linkProperties.dnsServers
-                            .map { it.hostAddress }
-                            .filter { it != null }
+                            .mapNotNull { it.hostAddress }
                     result["dns"] = if (dnsList.isNotEmpty()) dnsList.joinToString(", ") else null
 
                     val gateway =
@@ -61,8 +85,8 @@ object NetworkDetailsMapper {
                     result["gateway"] = gateway
                 }
             }
-        } catch (e: Exception) {
-            // Ignore
+        } catch (_: Exception) {
+            // Preserve defaults
         }
         return result
     }
