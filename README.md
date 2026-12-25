@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot is an Android network diagnostics and telemetry application built with **React Native Expo (SDK 58)** and **custom native Kotlin modules** — featuring Wi-Fi analysis, Dual-SIM cellular telemetry, LAN discovery, multi-stream speed & bufferbloat testing, and Ping / DNS / Traceroute utilities with zero ads or analytics.
+NetPilot is an Android network diagnostics and telemetry application built with **React Native Expo (SDK 58 / Android API 37)** and **custom native Kotlin modules** — featuring a streamlined 3-tab UI (**Dashboard**, **WiFi**, **Speed**) plus modal **Tools**, **Settings**, **About**, and **offline User Manual** screens with zero ads or analytics.
 
 ---
 
@@ -8,9 +8,11 @@ NetPilot is an Android network diagnostics and telemetry application built with 
 
 ```bash
 yarn install
-npx expo prebuild --platform android --no-install --clean
-npx expo run:android
+yarn prebuild:clean
+yarn android
 ```
+
+*(For x86_64 emulators, run `yarn android:emu` instead of `yarn android`.)*
 
 ---
 

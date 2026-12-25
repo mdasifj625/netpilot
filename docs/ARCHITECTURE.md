@@ -89,7 +89,7 @@ netpilot/
 │   ├── network-speed/             # OkHttp multi-stream throughput & bufferbloat
 │   └── network-intent/            # System settings, OEM RadioInfo & clipboard
 ├── src/
-│   ├── app/                       # Expo Router screens (4 tabs + 3 modals)
+│   ├── app/                       # Expo Router screens (3 tabs + 4 modals)
 │   ├── components/                # AppBackground, ErrorBoundary, MarkdownViewer
 │   ├── content/                   # Generated userManual.ts (from docs/USER_MANUAL.md)
 │   ├── database/                  # schema.ts, db.ts (migrations), speedHistoryRepo.ts
@@ -105,7 +105,7 @@ netpilot/
 ## State, Persistence & Animations
 
 ### Preferences (`src/store/useAppStore.ts`)
-Zustand persisted via **MMKV** (`netpilot-settings`; `localStorage` fallback on web):
+Zustand persisted via **MMKV** (`netpilot-settings`; `localStorage` fallback on web), with a `merge` handler so upgraded installs always inherit `DEFAULT_SETTINGS` for newly added keys:
 
 | Key | Default | Purpose |
 | --- | --- | --- |
@@ -119,10 +119,11 @@ Zustand persisted via **MMKV** (`netpilot-settings`; `localStorage` fallback on 
 | `isMultiConnection` | `true` | Multi-stream vs single-stream speed test |
 
 ### Speed History (`src/database/`)
-SQLite (`netpilot.db`, table `network_history`). `ensureMigrations()` runs idempotent `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE` statements on startup for: `jitter`, `loaded_down_ping`, `loaded_up_ping`, `server`, `isp`, `band`, `is_multi`. All CRUD and CSV export live in `speedHistoryRepo.ts`.
+SQLite (`netpilot.db`, table `network_history`). `ensureMigrations()` runs idempotent `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE` statements on startup for: `jitter`, `loaded_down_ping`, `loaded_up_ping`, `server`, `isp`, `band`, `is_multi`. All CRUD, SQL-backed pagination (`fetchSpeedTestPage` using `LIMIT`/`OFFSET`/`COUNT(*)` with `all`/`wifi`/`cellular` filters), and CSV export live in `speedHistoryRepo.ts`.
 
 ### Animations & UI Safety
-- `Speedometer.tsx` and `AppBackground.tsx` run on **Reanimated** UI-thread animations (`useSharedValue` + `useAnimatedProps`).
+- `Speedometer.tsx` uses a fixed non-linear scale (`0–1000 Mbps`) driven by Reanimated `withSpring` physics (`useAnimatedProps` for the arc and `useAnimatedStyle` on an `Animated.View` for GPU-accelerated needle rotation).
+- `AppBackground.tsx` runs on Reanimated UI-thread animations.
 - Card stagger and metric pulses use RN `Animated` with `useNativeDriver: true` and explicit `.stop()` cleanup.
 - `ErrorBoundary.tsx` wraps the root navigation stack.
 
@@ -145,7 +146,7 @@ All modules live under `modules/<name>/` and expose strict `NativeModule<Events>
 
 ### 3. `lan-scanner` (`LanScanner`)
 - **`getSubnetCidr(): string | null`** — Active IPv4 CIDR (e.g. `192.168.1.0/24`).
-- **`startScan(): boolean` / `stopScan(): boolean`** — Thread-safe (`AtomicBoolean`/`AtomicInteger`) 40-thread ping sweep using regex-validated `ProcessBuilder("ping", ...)` (capped at 1,022 hosts). Emits `onDeviceFound`, `onScanProgress`, `onScanFinished`.
+- **`startScan(): boolean` / `stopScan(): boolean`** — Thread-safe (`AtomicBoolean`/`AtomicInteger`) 40-thread ping sweep using regex-validated `ProcessBuilder("ping", ...)` with bounded `waitFor` timeouts (capped at 1,022 hosts). Cleans up active scans and executors in `OnDestroy`. Emits `onDeviceFound`, `onScanProgress`, `onScanFinished`.
 - **`scanDevicePorts(ip, customPorts?): Promise<number[]>`** — Probes 30 common ports (or custom `1–65535`).
 - **`pingHost(host, count): Promise<PingHostResult>`** — ICMP probes with TCP `443` fallback; returns loss %, min/avg/max, jitter, and samples.
 - **`benchmarkDns(domain, servers): Promise<DnsBenchmarkResult[]>`** — Raw UDP port-53 A-record RTT benchmark.
@@ -153,8 +154,8 @@ All modules live under `modules/<name>/` and expose strict `NativeModule<Events>
 - **`sendWakeOnLan(macAddress): boolean`** — Broadcasts a 102-byte UDP magic packet on port 9.
 
 ### 4. `network-speed` (`NetworkSpeed`)
-- **`startSpeedTest(downloadUrl, uploadUrl, isMulti): boolean`** — Warm-up + 6 ping probes → multi-stream download (`6/4/1` threads, 8s) → multi-stream upload (`4/2/1` threads, 500 ms warm-up + 8s) with concurrent loaded-latency probes. Cloudflare `Origin`/`Referer` headers apply **only** to `cloudflare.com` hosts.
-- **`stopSpeedTest(): boolean`** — Flips `AtomicBoolean` and cancels every active OkHttp `Call`.
+- **`startSpeedTest(downloadUrl, uploadUrl, isMulti): boolean`** — Validates `https://` URLs via OkHttp `toHttpUrlOrNull()`, then runs warm-up + 6 ping probes → multi-stream download (`6/4/1` threads, 8s) → multi-stream upload (`4/2/1` threads, 500 ms warm-up + 8s) with concurrent loaded-latency probes. Cloudflare `Origin`/`Referer` headers apply **only** to `speed.cloudflare.com` and `*.cloudflare.com` hosts.
+- **`stopSpeedTest(): boolean`** — Flips `AtomicBoolean` and cancels every active OkHttp `Call` (also triggered in `OnDestroy` along with `executor.shutdownNow()`).
 - **Events:** `onPingProgress`, `onPingFinished`, `onSpeedTestProgress`, `onSpeedTestFinished`, `onLoadedLatency`, `onSpeedTestError`.
 
 ### 5. `network-intent` (`NetworkIntent`)
@@ -166,4 +167,4 @@ All modules live under `modules/<name>/` and expose strict `NativeModule<Events>
 
 ## Single-Source In-App User Manual
 
-`docs/USER_MANUAL.md` is bundled directly into the app via `scripts/sync-manual.mjs`, which writes `src/content/userManual.ts`. Run `yarn sync:manual` whenever you edit `docs/USER_MANUAL.md` (also checked in CI via `yarn test` / `yarn sync:manual`).
+`docs/USER_MANUAL.md` is bundled directly into the app via `scripts/sync-manual.mjs`, which writes `src/content/userManual.ts`. Run `yarn sync:manual` whenever you edit `docs/USER_MANUAL.md` (verified in CI via `yarn verify` / `yarn sync:manual:check`).

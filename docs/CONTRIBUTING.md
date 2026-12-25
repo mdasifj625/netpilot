@@ -4,14 +4,14 @@ First off, thank you for considering contributing to NetPilot! It's people like 
 
 ## Development Setup
 
-NetPilot is built on a hybrid architecture combining React Native Expo (SDK 57) and Custom Local Kotlin Modules.
+NetPilot is built on a hybrid architecture combining React Native Expo (SDK 58 / Android API 37) and custom local Kotlin modules.
 
 ### Prerequisites
 
-- Node.js (v18+)
-- Yarn
+- Node.js (`22+`, required for `yarn test`)
+- Yarn (`1.22+`)
 - Java Development Kit (JDK 17)
-- Android SDK (command-line tools, platform-tools, build-tools)
+- Android SDK (`platform-tools`, `build-tools 37.0.0`, Platform 37)
 - Android Studio (optional, but highly recommended for testing Kotlin modules)
 
 ### Getting Started
@@ -52,7 +52,7 @@ When building new UI features, please adhere to this pattern by creating the cor
 NetPilot uses GitHub Actions to automate its release pipeline. 
 - The `.github/workflows/release.yml` workflow triggers on `v*` tags.
 - It dynamically reads the app version from `package.json`.
-- It uses the custom `plugins/withAbiSplits.js` to patch Android's `build.gradle` to compile **5 specific APKs** (Universal, `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`) to minimize individual download sizes.
+- It uses the custom `plugins/withAbiSplits.js` to patch Android's `build.gradle` to compile **3 specific APKs** (Universal, `armeabi-v7a`, and `arm64-v8a`) to cut build times and minimize download sizes.
 
 ## Modifying Native Modules
 
@@ -69,10 +69,13 @@ If you add new native methods, ensure you update the corresponding TypeScript ex
 Before submitting a Pull Request, please ensure your code passes all checks:
 
 ```bash
-yarn sync:manual
-yarn lint
-yarn test
-yarn format:js:check
+yarn verify
+```
+
+To auto-sync the user manual, fix ESLint issues, and format JS/TS/Kotlin files:
+
+```bash
+yarn fix
 ```
 
 For setup, testing, and release details, see [DEVELOPMENT.md](DEVELOPMENT.md). For architecture and native modules, see [ARCHITECTURE.md](ARCHITECTURE.md).
