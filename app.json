@@ -3,7 +3,7 @@
     "scheme": "netpilot",
     "name": "NetPilot",
     "slug": "netpilot",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -37,6 +37,17 @@
       "expo-router",
       "expo-status-bar",
       "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NetPilot uses precise location to read Wi-Fi bands, cellular tower metrics, and power the GPS speedometer.",
+          "locationAlwaysAndWhenInUsePermission": "NetPilot uses background location only while you actively record a GPS trip with the screen off.",
+          "locationAlwaysPermission": "NetPilot uses background location only while you actively record a GPS trip with the screen off.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
       "./plugins/withAndroidSecurity",
       "./plugins/withAndroidSigning",
       "./plugins/withAndroidDisableLint",

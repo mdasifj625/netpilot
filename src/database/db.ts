@@ -50,6 +50,23 @@ function ensureMigrations(expoDb: ReturnType<typeof openDatabaseSync>) {
       expoDb.execSync(`ALTER TABLE network_history ADD COLUMN ${col} ${sqlType};`);
     }
   }
+
+  expoDb.execSync(`
+    CREATE TABLE IF NOT EXISTS motion_trips (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mode TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER NOT NULL,
+      duration_ms INTEGER NOT NULL,
+      moving_ms INTEGER NOT NULL,
+      distance_m REAL NOT NULL,
+      avg_speed_mps REAL NOT NULL,
+      max_speed_mps REAL NOT NULL,
+      elevation_gain_m REAL NOT NULL,
+      points_count INTEGER NOT NULL,
+      route_json TEXT
+    );
+  `);
 }
 
 if (Platform.OS !== "web") {

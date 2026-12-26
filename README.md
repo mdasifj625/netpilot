@@ -1,6 +1,6 @@
 # NetPilot
 
-NetPilot is an Android network diagnostics and telemetry application built with **React Native Expo (SDK 58 / Android API 37)** and **custom native Kotlin modules** — featuring a streamlined 3-tab UI (**Dashboard**, **WiFi**, **Speed**) plus modal **Tools**, **Settings**, **About**, and **offline User Manual** screens with zero ads or analytics.
+NetPilot is an Android network diagnostics and GPS mobility app built with **React Native Expo (SDK 58 / Android API 37)** and **custom native Kotlin modules** — featuring a streamlined 4-tab UI (**Dashboard**, **WiFi**, **Net Speed**, **Motion**) plus modal **Tools**, **Settings**, **About**, and **offline User Manual** screens with zero ads or analytics.
 
 ---
 

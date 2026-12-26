@@ -2,7 +2,7 @@ import React from "react";
 import { Tabs, Link } from "expo-router";
 import { Platform, View, Text, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LayoutDashboard, Wifi, Gauge, Info, Settings } from "lucide-react-native";
+import { LayoutDashboard, Wifi, Gauge, Navigation, Info, Settings } from "lucide-react-native";
 import { AppBackground } from "../../components/AppBackground";
 
 export default function TabLayout() {
@@ -16,9 +16,9 @@ export default function TabLayout() {
           tabBarActiveTintColor: "#0ea5e9",
           tabBarInactiveTintColor: "#64748b",
           tabBarStyle: {
-            backgroundColor: "#0f172a",
+            backgroundColor: "rgba(5, 11, 24, 0.96)",
             borderTopWidth: 1,
-            borderTopColor: "#1e293b",
+            borderTopColor: "rgba(148, 163, 184, 0.14)",
             paddingTop: 8,
             paddingBottom: Platform.OS === "ios" ? Math.max(insets.bottom, 24) : Math.max(insets.bottom, 12),
             height: Platform.OS === "ios" ? 64 + Math.max(insets.bottom, 24) : 60 + Math.max(insets.bottom, 12),
@@ -34,9 +34,11 @@ export default function TabLayout() {
             marginTop: 4,
           },
           headerStyle: {
-            backgroundColor: "#0f172a",
+            backgroundColor: "rgba(5, 11, 24, 0.86)",
             borderBottomWidth: 1,
-            borderBottomColor: "#1e293b",
+            borderBottomColor: "rgba(148, 163, 184, 0.12)",
+            elevation: 0,
+            shadowOpacity: 0,
           },
           headerTintColor: "#f8fafc",
           headerTitleStyle: {
@@ -94,17 +96,26 @@ export default function TabLayout() {
         <Tabs.Screen
           name="speed"
           options={{
-            title: "Speed Test",
-            tabBarLabel: "Speed",
+            title: "Net Speed",
+            tabBarLabel: "Net Speed",
             headerTitle: () => (
               <View>
-                <Text className="text-slate-50 font-bold text-lg">Speed Test</Text>
+                <Text className="text-slate-50 font-bold text-lg">Net Speed Test</Text>
                 <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
                   Throughput & bufferbloat
                 </Text>
               </View>
             ),
             tabBarIcon: ({ color, size }) => <Gauge size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="motion"
+          options={{
+            title: "GPS Speedometer",
+            tabBarLabel: "Motion",
+            headerShown: false,
+            tabBarIcon: ({ color, size }) => <Navigation size={size} color={color} />,
           }}
         />
       </Tabs>

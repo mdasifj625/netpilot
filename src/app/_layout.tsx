@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AppPermissionsProvider } from "../hooks/useAppPermissions";
+import "../features/motion/motionTrackerService";
 
 export default function RootLayout() {
   return (

@@ -22,3 +22,21 @@ export const networkHistory = sqliteTable("network_history", {
 
 export type NetworkHistoryInsert = typeof networkHistory.$inferInsert;
 export type NetworkHistorySelect = typeof networkHistory.$inferSelect;
+
+export const motionTrips = sqliteTable("motion_trips", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  mode: text("mode").notNull(),
+  startedAt: integer("started_at").notNull(),
+  endedAt: integer("ended_at").notNull(),
+  durationMs: integer("duration_ms").notNull(),
+  movingMs: integer("moving_ms").notNull(),
+  distanceM: real("distance_m").notNull(),
+  avgSpeedMps: real("avg_speed_mps").notNull(),
+  maxSpeedMps: real("max_speed_mps").notNull(),
+  elevationGainM: real("elevation_gain_m").notNull(),
+  pointsCount: integer("points_count").notNull(),
+  routeJson: text("route_json"),
+});
+
+export type MotionTripInsert = typeof motionTrips.$inferInsert;
+export type MotionTripSelect = typeof motionTrips.$inferSelect;

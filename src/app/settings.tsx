@@ -16,9 +16,11 @@ import {
   FileJson,
   Check,
   Lock,
+  Navigation,
 } from "lucide-react-native";
-import { useAppStore } from "../store/useAppStore";
+import { useAppStore, type MotionMode, type SpeedUnit } from "../store/useAppStore";
 import { clearSpeedTestHistory, fetchSpeedTestHistory, historyToCsv } from "../database/speedHistoryRepo";
+import { clearMotionTrips, fetchMotionTrips, tripsToCsv } from "../database/motionTripsRepo";
 import pkg from "../../package.json";
 
 const POLL_OPTIONS = [
@@ -26,6 +28,20 @@ const POLL_OPTIONS = [
   { label: "5s", value: 5000 },
   { label: "10s", value: 10000 },
   { label: "30s", value: 30000 },
+];
+
+const UNIT_OPTIONS: { label: string; value: SpeedUnit }[] = [
+  { label: "km/h", value: "kmh" },
+  { label: "mph", value: "mph" },
+  { label: "m/s", value: "ms" },
+];
+
+const MODE_OPTIONS: { label: string; value: MotionMode }[] = [
+  { label: "Run", value: "run" },
+  { label: "Cycle", value: "cycle" },
+  { label: "Bike", value: "bike" },
+  { label: "Car", value: "car" },
+  { label: "Train", value: "train" },
 ];
 
 const PING_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9", "cloudflare.com"];
@@ -36,6 +52,7 @@ export default function SettingsScreen() {
   const [dlInput, setDlInput] = useState(settings.customDownloadUrl);
   const [ulInput, setUlInput] = useState(settings.customUploadUrl);
   const [recordCount, setRecordCount] = useState<number>(0);
+  const [tripCount, setTripCount] = useState<number>(0);
   const [savedNotice, setSavedNotice] = useState<"ping" | "server" | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -53,10 +70,12 @@ export default function SettingsScreen() {
 
   const loadCount = useCallback(async () => {
     try {
-      const rows = await fetchSpeedTestHistory(1000);
+      const [rows, trips] = await Promise.all([fetchSpeedTestHistory(1000), fetchMotionTrips(1000)]);
       setRecordCount(rows.length);
+      setTripCount(trips.length);
     } catch {
       setRecordCount(0);
+      setTripCount(0);
     }
   }, []);
 
@@ -130,6 +149,33 @@ export default function SettingsScreen() {
         onPress: async () => {
           await clearSpeedTestHistory();
           setRecordCount(0);
+        },
+      },
+    ]);
+  };
+
+  const handleExportTripsCsv = async () => {
+    try {
+      const rows = await fetchMotionTrips(1000);
+      if (rows.length === 0) {
+        Alert.alert("Nothing to Export", "Record at least one GPS trip first.");
+        return;
+      }
+      await Share.share({ title: "NetPilot Motion Trips (CSV)", message: tripsToCsv(rows) });
+    } catch {
+      Alert.alert("Export Failed", "Could not share GPS trips CSV.");
+    }
+  };
+
+  const handleClearTrips = () => {
+    Alert.alert("Clear GPS Trips", `Delete all ${tripCount} saved GPS trips?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Clear All",
+        style: "destructive",
+        onPress: async () => {
+          await clearMotionTrips();
+          setTripCount(0);
         },
       },
     ]);
@@ -255,7 +301,9 @@ export default function SettingsScreen() {
                     onPress={() => updateSettings({ pollingIntervalMs: opt.value })}
                     className={`flex-1 py-2 rounded-lg items-center ${active ? "bg-sky-500" : "bg-transparent"}`}
                   >
-                    <Text className={`text-xs font-bold ${active ? "text-white" : "text-slate-400"}`}>{opt.label}</Text>
+                    <Text className={`text-[11px] font-bold ${active ? "text-white" : "text-slate-400"}`}>
+                      {opt.label}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
@@ -273,6 +321,126 @@ export default function SettingsScreen() {
               trackColor={{ false: "#1e293b", true: "#0ea5e9" }}
               thumbColor={settings.enableHaptics ? "#f8fafc" : "#64748b"}
             />
+          </View>
+        </View>
+
+        {/* GPS Speedometer */}
+        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 12 }}>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <View className="p-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/25">
+                <Navigation size={14} color="#10b981" />
+              </View>
+              <Text className="text-slate-100 font-bold text-sm">GPS Speedometer</Text>
+            </View>
+            <View className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-full">
+              <Text className="text-[10px] font-mono text-slate-300">{tripCount} trips</Text>
+            </View>
+          </View>
+
+          <View>
+            <Text className="text-slate-400 text-[11px] font-semibold mb-2">Speed Units</Text>
+            <View className="flex-row bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+              {UNIT_OPTIONS.map((opt) => {
+                const active = settings.speedUnit === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => updateSettings({ speedUnit: opt.value })}
+                    className={`flex-1 py-2 rounded-lg items-center ${active ? "bg-emerald-500" : "bg-transparent"}`}
+                  >
+                    <Text className={`text-xs font-bold ${active ? "text-slate-950" : "text-slate-400"}`}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          <View>
+            <Text className="text-slate-400 text-[11px] font-semibold mb-2">Default Activity Mode</Text>
+            <View className="flex-row bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+              {MODE_OPTIONS.map((opt) => {
+                const active = settings.defaultMotionMode === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    onPress={() => updateSettings({ defaultMotionMode: opt.value })}
+                    className={`flex-1 py-2 rounded-lg items-center ${active ? "bg-sky-500" : "bg-transparent"}`}
+                  >
+                    <Text className={`text-[11px] font-bold ${active ? "text-white" : "text-slate-400"}`}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          <View className="flex-row items-center justify-between pt-2 border-t border-slate-800/60">
+            <View className="flex-1 pr-4">
+              <Text className="text-slate-200 font-semibold text-xs">Auto-Pause When Stopped</Text>
+              <Text className="text-slate-500 text-[10px] mt-0.5">
+                Keeps average speed accurate at lights & breaks.
+              </Text>
+            </View>
+            <Switch
+              value={settings.motionAutoPause}
+              onValueChange={(val) => updateSettings({ motionAutoPause: val })}
+              trackColor={{ false: "#1e293b", true: "#10b981" }}
+              thumbColor={settings.motionAutoPause ? "#f8fafc" : "#64748b"}
+            />
+          </View>
+
+          <View className="flex-row items-center justify-between pt-2 border-t border-slate-800/60">
+            <View className="flex-1 pr-4">
+              <Text className="text-slate-200 font-semibold text-xs">Keep Screen Awake</Text>
+              <Text className="text-slate-500 text-[10px] mt-0.5">Prevents sleep while viewing live GPS speed.</Text>
+            </View>
+            <Switch
+              value={settings.motionKeepAwake}
+              onValueChange={(val) => updateSettings({ motionKeepAwake: val })}
+              trackColor={{ false: "#1e293b", true: "#10b981" }}
+              thumbColor={settings.motionKeepAwake ? "#f8fafc" : "#64748b"}
+            />
+          </View>
+
+          <View className="flex-row items-center justify-between pt-2 border-t border-slate-800/60">
+            <View className="flex-1 pr-4">
+              <Text className="text-slate-200 font-semibold text-xs">Screen-Off Background Recording</Text>
+              <Text className="text-slate-500 text-[10px] mt-0.5">
+                Uses a persistent foreground notification when background location is granted.
+              </Text>
+            </View>
+            <Switch
+              value={settings.motionBackgroundTracking}
+              onValueChange={(val) => updateSettings({ motionBackgroundTracking: val })}
+              trackColor={{ false: "#1e293b", true: "#10b981" }}
+              thumbColor={settings.motionBackgroundTracking ? "#f8fafc" : "#64748b"}
+            />
+          </View>
+
+          <View className="flex-row gap-2 pt-2 border-t border-slate-800/60">
+            <TouchableOpacity
+              onPress={handleExportTripsCsv}
+              className="flex-1 flex-row items-center justify-center gap-1.5 bg-slate-950 border border-slate-700 active:bg-slate-800 py-2.5 rounded-xl"
+            >
+              <Share2 size={14} color="#38bdf8" />
+              <Text className="text-slate-200 font-bold text-[11px] uppercase">Export Trips</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleClearTrips}
+              disabled={tripCount === 0}
+              className={`flex-1 flex-row items-center justify-center gap-1.5 border py-2.5 rounded-xl ${
+                tripCount === 0
+                  ? "bg-slate-950/40 border-slate-800/50 opacity-40"
+                  : "bg-rose-500/10 border-rose-500/30 active:bg-rose-500/20"
+              }`}
+            >
+              <Trash2 size={14} color="#f43f5e" />
+              <Text className="text-rose-400 font-bold text-[11px] uppercase">Clear Trips</Text>
+            </TouchableOpacity>
           </View>
         </View>
 

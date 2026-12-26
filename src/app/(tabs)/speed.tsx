@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, Animated, Switch } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Animated, Switch, StyleSheet } from "react-native";
 import { Link } from "expo-router";
 import {
   ArrowDown,
@@ -15,7 +15,7 @@ import {
   Trash2,
   Activity,
 } from "lucide-react-native";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Pattern, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Speedometer } from "../../features/speed/components/Speedometer";
 import { Sparkline, RadarChart, SpeedHistoryChart } from "../../features/speed/components/Charts";
 import { useSpeedViewModel, type HistoryFilter } from "../../features/speed/useSpeedViewModel";
@@ -76,59 +76,84 @@ export default function SpeedScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 100 }}
         className="flex-1"
       >
-        {/* Gauge Card */}
-        <View className="bg-slate-900/80 border border-slate-800/80 rounded-[32px] p-4 mb-5 items-center shadow-lg relative overflow-hidden">
-          {(status === "download" || status === "upload") && (
-            <View className="absolute top-10 w-44 h-44 opacity-20">
-              <Svg height="100%" width="100%">
-                <Defs>
-                  <RadialGradient id="mainGlow" cx="50%" cy="50%" rx="50%" ry="50%">
-                    <Stop offset="0%" stopColor={status === "download" ? "#0ea5e9" : "#ec4899"} stopOpacity="1" />
-                    <Stop offset="100%" stopColor={status === "download" ? "#0ea5e9" : "#ec4899"} stopOpacity="0" />
-                  </RadialGradient>
-                </Defs>
-                <Circle cx="50%" cy="50%" r="50%" fill="url(#mainGlow)" />
-              </Svg>
-            </View>
-          )}
-
-          <View style={{ transform: [{ scale: 0.88 }], marginVertical: -12 }}>
-            <Speedometer speed={currentSpeed} />
+        {/* Gauge Card — Cyber Telemetry blueprint backdrop */}
+        <View
+          className="rounded-[32px] mb-5 shadow-lg relative overflow-hidden"
+          style={{
+            backgroundColor: "rgba(10, 17, 36, 0.88)",
+            borderWidth: 1,
+            borderColor:
+              status === "upload"
+                ? "rgba(236, 72, 153, 0.45)"
+                : status === "download"
+                  ? "rgba(6, 182, 212, 0.5)"
+                  : "rgba(56, 189, 248, 0.28)",
+          }}
+        >
+          {/* Full-bleed dot-matrix pattern + glow (outside padding box) */}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%" preserveAspectRatio="none">
+              <Defs>
+                <Pattern id="speedDotMatrix" width="18" height="18" patternUnits="userSpaceOnUse">
+                  <Circle cx="2" cy="2" r="0.9" fill="#38bdf8" fillOpacity="0.16" />
+                </Pattern>
+                <RadialGradient id="speedCardGlow" cx="50%" cy="38%" rx="65%" ry="55%">
+                  <Stop
+                    offset="0%"
+                    stopColor={status === "upload" ? "#ec4899" : status === "download" ? "#06b6d4" : "#6366f1"}
+                    stopOpacity={isRunning ? "0.28" : "0.14"}
+                  />
+                  <Stop offset="100%" stopColor="#020617" stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#speedDotMatrix)" />
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#speedCardGlow)" />
+            </Svg>
           </View>
 
-          {isRunning && (
-            <View className="w-44 h-8 items-center justify-center -mt-2">
-              {status === "download" && downloadHistory.length > 0 ? (
-                <Sparkline data={downloadHistory} color="#0ea5e9" max={getTargetMax(currentSpeed)} />
-              ) : status === "upload" && uploadHistory.length > 0 ? (
-                <Sparkline data={uploadHistory} color="#ec4899" max={getTargetMax(currentSpeed)} />
-              ) : (
-                <View className="w-full bg-slate-950 border border-slate-800 h-2 rounded-full overflow-hidden">
-                  <View
-                    style={{ width: `${Math.min(100, progress * 100)}%` }}
-                    className={`h-full ${status === "download" ? "bg-sky-500" : status === "upload" ? "bg-pink-500" : "bg-teal-400"}`}
-                  />
-                </View>
-              )}
+          <View className="p-4 items-center">
+            <View style={{ transform: [{ scale: 0.92 }], marginVertical: -10 }}>
+              <Speedometer speed={currentSpeed} />
             </View>
-          )}
 
-          {isRunning && (
-            <Text className="text-[10px] font-black text-sky-400 uppercase tracking-widest mt-3">
-              {status === "ping" ? "MEASURING LATENCY" : status === "download" ? "TESTING DOWNLOAD" : "TESTING UPLOAD"}
-            </Text>
-          )}
+            {isRunning && (
+              <View className="w-44 h-8 items-center justify-center -mt-2">
+                {status === "download" && downloadHistory.length > 0 ? (
+                  <Sparkline data={downloadHistory} color="#0ea5e9" max={getTargetMax(currentSpeed)} />
+                ) : status === "upload" && uploadHistory.length > 0 ? (
+                  <Sparkline data={uploadHistory} color="#ec4899" max={getTargetMax(currentSpeed)} />
+                ) : (
+                  <View className="w-full bg-slate-950 border border-slate-800 h-2 rounded-full overflow-hidden">
+                    <View
+                      style={{ width: `${Math.min(100, progress * 100)}%` }}
+                      className={`h-full ${status === "download" ? "bg-sky-500" : status === "upload" ? "bg-pink-500" : "bg-teal-400"}`}
+                    />
+                  </View>
+                )}
+              </View>
+            )}
 
-          <TouchableOpacity
-            onPress={handleStartTest}
-            className={`mt-3 px-10 py-3 rounded-full shadow-lg items-center justify-center ${
-              isRunning ? "bg-slate-800 border border-slate-700 active:bg-slate-700" : "bg-sky-500 active:bg-sky-600"
-            }`}
-          >
-            <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
-              {isRunning ? "Cancel Test" : status === "error" ? "Retry Test" : "Start Test"}
-            </Text>
-          </TouchableOpacity>
+            {isRunning && (
+              <Text className="text-[10px] font-black text-sky-400 uppercase tracking-widest mt-3">
+                {status === "ping"
+                  ? "MEASURING LATENCY"
+                  : status === "download"
+                    ? "TESTING DOWNLOAD"
+                    : "TESTING UPLOAD"}
+              </Text>
+            )}
+
+            <TouchableOpacity
+              onPress={handleStartTest}
+              className={`mt-3 px-10 py-3 rounded-full shadow-lg items-center justify-center ${
+                isRunning ? "bg-slate-800 border border-slate-700 active:bg-slate-700" : "bg-sky-500 active:bg-sky-600"
+              }`}
+            >
+              <Text className="text-white font-extrabold text-sm uppercase tracking-wider">
+                {isRunning ? "Cancel Test" : status === "error" ? "Retry Test" : "Start Test"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Explicit Error Banner */}

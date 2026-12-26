@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { persist, StateStorage, createJSONStorage } from "zustand/middleware";
 import { Platform } from "react-native";
 import { createMMKV } from "react-native-mmkv";
+import type { MotionMode, SpeedUnit } from "../utils/motionMath";
+
+export type { MotionMode, SpeedUnit };
 
 class WebMMKV {
   private memoryStore: Record<string, string> = {};
@@ -52,6 +55,11 @@ export interface AppSettings {
   customUploadUrl: string;
   selectedServerId: string;
   isMultiConnection: boolean;
+  speedUnit: SpeedUnit;
+  defaultMotionMode: MotionMode;
+  motionAutoPause: boolean;
+  motionKeepAwake: boolean;
+  motionBackgroundTracking: boolean;
 }
 
 interface AppStore {
@@ -69,6 +77,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customUploadUrl: "",
   selectedServerId: "cloudflare-auto",
   isMultiConnection: true,
+  speedUnit: "kmh",
+  defaultMotionMode: "cycle",
+  motionAutoPause: true,
+  motionKeepAwake: true,
+  motionBackgroundTracking: true,
 };
 
 export const useAppStore = create<AppStore>()(

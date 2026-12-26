@@ -13,6 +13,7 @@ import {
   Wifi,
   Gauge,
   Lock,
+  Navigation,
   ExternalLink,
   Settings,
   Wrench,
@@ -57,8 +58,8 @@ export default function AboutScreen() {
               <Text className="text-sky-400 font-mono text-[10px] font-black">v{pkg.version}</Text>
             </View>
           </View>
-          <Text className="text-slate-400 text-xs text-center mt-1.5 leading-relaxed max-w-[260px]">
-            On-device Android network diagnostics powered by native Kotlin modules.
+          <Text className="text-slate-400 text-xs text-center mt-1.5 leading-relaxed max-w-[270px]">
+            On-device Android network diagnostics & GPS speedometer powered by native Kotlin modules.
           </Text>
         </View>
 
@@ -80,6 +81,18 @@ export default function AboutScreen() {
               <Text className="text-slate-500 text-[10px] mt-0.5">{sub}</Text>
             </View>
           ))}
+        </View>
+
+        <View className="bg-slate-900 border border-amber-500/25 rounded-2xl p-3.5 flex-row items-center gap-3">
+          <View className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30">
+            <Navigation size={16} color="#fbbf24" />
+          </View>
+          <View className="flex-1">
+            <Text className="text-slate-100 font-bold text-xs">GPS Speedometer & Trip Logger</Text>
+            <Text className="text-slate-500 text-[10px] mt-0.5">
+              Run, Cycle, Bike, Car & Train modes with HUD mirror, screen-off recording & GPX/CSV export.
+            </Text>
+          </View>
         </View>
 
         {/* Quick Navigation */}

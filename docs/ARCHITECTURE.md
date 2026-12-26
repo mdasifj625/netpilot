@@ -11,7 +11,8 @@ flowchart TB
     subgraph UI["Presentation Layer (src/app/ & src/features/*/components/)"]
         Dash["Dashboard (index.tsx)"]
         Wifi["WiFi & LAN (wifi.tsx)"]
-        Speed["Speed Test (speed.tsx)"]
+        Speed["Net Speed Test (speed.tsx)"]
+        Motion["GPS Speedometer (motion.tsx)"]
         Tools["Network Tools (tools.tsx)"]
         Modals["Settings, About & Manual Modals"]
     end
@@ -20,6 +21,7 @@ flowchart TB
         DashVM["useDashboardViewModel"]
         WifiVM["useWifiViewModel"]
         SpeedVM["useSpeedViewModel"]
+        MotionVM["useMotionViewModel"]
         Perms["AppPermissionsProvider"]
     end
 
@@ -41,6 +43,7 @@ flowchart TB
     Dash --> DashVM
     Wifi --> WifiVM
     Speed --> SpeedVM
+    Motion --> MotionVM
     Tools --> LanMod
     Tools --> CellMod
     Modals --> Store
@@ -62,6 +65,8 @@ flowchart TB
     SpeedVM --> SpeedMod
     SpeedVM --> DB
     SpeedVM --> Store
+    MotionVM --> DB
+    MotionVM --> Store
 ```
 
 ---
@@ -89,11 +94,11 @@ netpilot/
 │   ├── network-speed/             # OkHttp multi-stream throughput & bufferbloat
 │   └── network-intent/            # System settings, OEM RadioInfo & clipboard
 ├── src/
-│   ├── app/                       # Expo Router screens (3 tabs + 4 modals)
+│   ├── app/                       # Expo Router screens (4 tabs + 4 modals)
 │   ├── components/                # AppBackground, ErrorBoundary, MarkdownViewer
 │   ├── content/                   # Generated userManual.ts (from docs/USER_MANUAL.md)
-│   ├── database/                  # schema.ts, db.ts (migrations), speedHistoryRepo.ts
-│   ├── features/                  # dashboard/, wifi/, speed/ ViewModels & components
+│   ├── database/                  # schema.ts, db.ts (migrations), speedHistoryRepo.ts, motionTripsRepo.ts
+│   ├── features/                  # dashboard/, wifi/, speed/, motion/ ViewModels & components
 │   ├── hooks/                     # Shared AppPermissionsProvider context
 │   ├── store/                     # Zustand + MMKV persistent settings
 │   └── utils/                     # Pure helpers (networkMath, macVendors) & __tests__/
@@ -117,13 +122,24 @@ Zustand persisted via **MMKV** (`netpilot-settings`; `localStorage` fallback on 
 | `customDownloadUrl` | `""` | Optional custom download endpoint |
 | `customUploadUrl` | `""` | Optional custom upload endpoint |
 | `isMultiConnection` | `true` | Multi-stream vs single-stream speed test |
+| `speedUnit` | `"kmh"` | GPS speedometer unit (`"kmh"` / `"mph"` / `"ms"`) |
+| `defaultMotionMode` | `"cycle"` | Default GPS profile (`"run"` / `"cycle"` / `"bike"` / `"car"` / `"train"`) |
+| `motionAutoPause` | `true` | Pause moving time/avg when stopped |
+| `motionKeepAwake` | `true` | Keep screen awake while on Motion tab / HUD |
+| `motionBackgroundTracking` | `true` | Use foreground service for screen-off GPS recording |
 
-### Speed History (`src/database/`)
-SQLite (`netpilot.db`, table `network_history`). `ensureMigrations()` runs idempotent `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE` statements on startup for: `jitter`, `loaded_down_ping`, `loaded_up_ping`, `server`, `isp`, `band`, `is_multi`. All CRUD, SQL-backed pagination (`fetchSpeedTestPage` using `LIMIT`/`OFFSET`/`COUNT(*)` with `all`/`wifi`/`cellular` filters), and CSV export live in `speedHistoryRepo.ts`.
+### Speed History & GPS Trips (`src/database/`)
+SQLite (`netpilot.db`) stores two isolated tables:
+- `network_history` — Speed tests with idempotent `ALTER TABLE` migrations (`jitter`, `loaded_down_ping`, `loaded_up_ping`, `server`, `isp`, `band`, `is_multi`), SQL-backed pagination, and CSV export in `speedHistoryRepo.ts`.
+- `motion_trips` — GPS speedometer trips (`mode`, `started_at`, `ended_at`, `duration_ms`, `moving_ms`, `distance_m`, `avg_speed_mps`, `max_speed_mps`, `elevation_gain_m`, `points_count`, downsampled `route_json`), pagination, CSV summary export, and GPX track export in `motionTripsRepo.ts`.
+
+### Background GPS Tracking (`src/features/motion/motionTrackerService.ts`)
+Defines `NETPILOT_MOTION_GPS_TASK` via `expo-task-manager` at app boot and coordinates a single active GPS stream (either foreground `Location.watchPositionAsync` or Android foreground-service `Location.startLocationUpdatesAsync` when background location is granted), persisting active session state in MMKV.
 
 ### Animations & UI Safety
-- `Speedometer.tsx` uses a fixed non-linear scale (`0–1000 Mbps`) driven by Reanimated `withSpring` physics (`useAnimatedProps` for the arc and `useAnimatedStyle` on an `Animated.View` for GPU-accelerated needle rotation).
-- `AppBackground.tsx` runs on Reanimated UI-thread animations.
+- `Speedometer.tsx` (Net Speed) uses a **Cyber Telemetry** style on a fixed non-linear scale (`0–1000 Mbps`) with dual-layer glowing neon arc, dashed telemetry rings, and cyan/indigo/magenta blade needle driven by Reanimated `withSpring`.
+- `MotionGauge.tsx` (GPS Speedometer) uses a distinct **Motorsport Cockpit Cluster** style with machined bezel, 36 rim compass ticks, segmented LED active arc, redline zone highlight, counterweight needle, and mode-specific palettes (`run`, `cycle`, `bike`, `car`, `train`).
+- `AppBackground.tsx` renders a layered midnight blueprint dot-matrix & diagonal grid with two breathing ambient mesh orbs on the Reanimated UI thread (`useAnimatedStyle`).
 - Card stagger and metric pulses use RN `Animated` with `useNativeDriver: true` and explicit `.stop()` cleanup.
 - `ErrorBoundary.tsx` wraps the root navigation stack.
 

@@ -1,16 +1,17 @@
 # NetPilot User Manual
 
-NetPilot is an on-device Android network diagnostics app covering **Wi-Fi**, **Dual-SIM cellular**, **LAN discovery**, **speed & bufferbloat testing**, and **Ping / DNS / Traceroute** utilities — with zero ads, trackers, or analytics.
+NetPilot is an on-device Android network diagnostics and GPS mobility app covering **Wi-Fi**, **Dual-SIM cellular**, **LAN discovery**, **speed & bufferbloat testing**, a **GPS distance speedometer**, and **Ping / DNS / Traceroute** utilities — with zero ads, trackers, or analytics.
 
 ---
 
 ## Navigation
 
-NetPilot keeps **3 focused bottom tabs** plus quick modal screens so every tool is one tap away:
+NetPilot keeps **4 focused bottom tabs** plus quick modal screens so every tool is one tap away:
 
 - **Dashboard (Tab 1):** Live Wi-Fi, Dual-SIM cellular, Rx/Tx/Ping telemetry bar, IP diagnostics, hardware summary, and quick actions.
 - **WiFi (Tab 2):** Wi-Fi analyzer, channel spectrum chart, LAN subnet scanner, port audit, and Wake-on-LAN.
-- **Speed (Tab 3):** Multi-stream bandwidth test with smooth non-linear gauge, bufferbloat grade, composite radar score, and paginated SQLite history.
+- **Net Speed (Tab 3):** Multi-stream bandwidth test with smooth non-linear gauge, bufferbloat grade, composite radar score, and paginated SQLite history.
+- **Motion (Tab 4):** Real-time GPS distance speedometer for **Run**, **Cycle**, **Bike**, **Car**, and **Train** with auto-pause, pace, elevation gain, HUD mirror mode, screen-off background recording, and saved GPX/CSV trips.
 - **Tools (Dashboard → Tools, or Settings):** Live traffic monitor with sparkline, ICMP/TCP Ping & packet loss, DNS resolver benchmark, and Traceroute.
 - **Settings (Header gear icon):** Ping target presets, refresh rate, haptics, privacy toggle, custom HTTPS speed servers, and CSV/JSON export.
 - **About (Header info icon):** Capability summary, live runtime stack (Expo, React Native, Android API), quick links, User Manual, GitHub links, and privacy summary.
@@ -22,8 +23,9 @@ NetPilot keeps **3 focused bottom tabs** plus quick modal screens so every tool 
 1. Launch NetPilot and grant **Precise Location** and **Phone State** when prompted. Android requires these to display Wi-Fi SSIDs, nearby access points, and cell tower details.
 2. Open **Dashboard** to verify active link health, band (for example `n78`, `B40`, or `5 GHz`), IP configuration, and live ping.
 3. Switch to **WiFi** to find the strongest signal spot, check the least-congested channel, or sweep **LAN Devices**.
-4. Run a **Speed** test to measure idle ping, jitter, download, upload, and **bufferbloat** grade.
-5. Tap **Tools** on Dashboard whenever you need **Ping/Loss**, **DNS Benchmark**, or **Traceroute**.
+4. Run a **Net Speed** test to measure idle ping, jitter, download, upload, and **bufferbloat** grade.
+5. Open **Motion** whenever you want a live GPS speedometer for running, cycling, biking, driving, or train travel.
+6. Tap **Tools** on Dashboard whenever you need **Ping/Loss**, **DNS Benchmark**, or **Traceroute**.
 
 ---
 
@@ -122,7 +124,7 @@ Use the toggle at the top of the **WiFi** tab to switch between **WiFi Analyzer*
 
 ---
 
-## Speed Test
+## Net Speed Test
 
 Powered by a native multi-threaded OkHttp engine with a **fixed non-linear scale** (`0, 5, 10, 25, 50, 100, 250, 500, 1G`) and spring-driven needle animation so the sweep stays smooth without snapping backward mid-test.
 
@@ -151,6 +153,18 @@ Powered by a native multi-threaded OkHttp engine with a **fixed non-linear scale
 
 ---
 
+## GPS Speedometer (Motion Tab)
+
+Open **Motion** for real-time physical speed and trip tracking (independent of internet throughput). The gauge uses a distinct **Motorsport Cockpit Cluster** design with a machined bezel, compass rim ticks, segmented LED sweep, redline zone, and a mode-reactive carbon-weave backdrop.
+
+- **Activity Profiles:** Scroll the top mode rail to switch between **Run** (`0–25 km/h` with live pace), **Cycle** (`0–60 km/h`), **Bike** (`0–160 km/h`), **Car** (`0–220 km/h`), and **Train** (`0–350 km/h` with relaxed accuracy tolerance for rail windows).
+- **Smooth & Filtered GPS:** Prefers OS Doppler speed, gates noisy fixes by accuracy, clamps stationary drift, rejects teleport spikes, and smooths needle motion with exponential averaging + Reanimated springs.
+- **Recording & Background Tracking:** Tap **Start Trip** to track distance, elapsed & moving time, avg/max speed, current pace (or compass heading in **Car** / **Train** modes), and elevation gain inside a compact cockpit readout. Toggle **Auto-Pause** for accurate moving averages, or tap **Enable Screen-Off GPS** to keep recording with a persistent foreground notification when the screen is locked.
+- **Fullscreen HUD Mode:** Tap **HUD** in the top-right header for a pure-black fullscreen night readout. Inside HUD mode, toggle **Mirror On / Off** at the top-left to flip the display horizontally (`scaleX: -1`) for windshield/dashboard reflection at night.
+- **Saved Trips & Export:** Trips save locally in SQLite (`motion_trips`) with color-coded filter pills (**All / Run / Cycle / Bike / Car / Train**), pagination, **GPX** per-trip route export, and **CSV** summary export.
+
+---
+
 ## Network Tools
 
 Open from **Dashboard → Tools** or **Settings → Network Tools**:
@@ -167,11 +181,12 @@ Open from **Dashboard → Tools** or **Settings → Network Tools**:
 Open **Settings** from the header gear icon. A live summary strip at the top shows your active **Refresh** interval, **Server** (`Edge` / `Custom`), **ISP Lookup** state, and **Saved** test count.
 
 - **Telemetry & Controls:** Set the **Dashboard Ping Target** (defaults to `1.1.1.1` with quick preset chips), pick a **Refresh Interval** (`2s`, `5s`, `10s`, or `30s`) on the segmented selector, and toggle **Haptic Feedback**. Changes confirm with an inline **SAVED** badge.
+- **GPS Speedometer:** Choose **Speed Units** (`km/h`, `mph`, `m/s`), **Default Activity Mode** (`Run`, `Cycle`, `Bike`, `Car`, `Train`), **Auto-Pause When Stopped**, **Keep Screen Awake**, and **Screen-Off Background Recording**, or **Export Trips** (CSV) and **Clear Trips**.
 - **Speed Test Server:** Defaults to Cloudflare Edge. Enter custom **HTTPS** download and upload URLs (validated as `https://` in both the UI and native module) or tap **Use Default** to revert to Cloudflare.
 - **Privacy & Security:** **Public IP / ISP Lookup** is **off by default**; when enabled, the Speed tab queries `api.ipify.org` and `ipwho.is` with strict timeouts and IP validation. Security badges confirm **Zero Analytics**, **HTTPS Only**, and **No Cloud Backup**.
 - **Data & Export:** Shows the saved test count, **Export CSV**, **Export JSON**, **Clear Speed History** (automatically disabled when empty), and **Reset All Settings to Defaults**.
 - **Quick Links:** Jump straight to **Network Tools**, this offline **User Manual**, or **About NetPilot**.
-- **Security Defaults:** Zero ads or analytics SDKs, no background tracking service, Android backups disabled (`allowBackup="false"`), plaintext HTTP disabled (`usesCleartextTraffic="false"`), and external links restricted to `https://`.
+- **Security Defaults:** Zero ads or analytics SDKs, background location used **only** during active opt-in GPS trip recording with a visible foreground notification, Android backups disabled (`allowBackup="false"`), plaintext HTTP disabled (`usesCleartextTraffic="false"`), and external links restricted to `https://`.
 
 ---
 
@@ -182,3 +197,4 @@ Open **Settings** from the header gear icon. A live summary strip at the top sho
 - **LAN scan finds zero devices:** Ensure you are on Wi-Fi (not cellular) and that **AP/Client Isolation** is disabled on your router.
 - **Radio Info opens dialer:** Your phone maker restricts direct launch — dial `*#*#4636#*#*` manually or use **Mobile**.
 - **Speed test error banner:** Check connectivity, VPN/firewall rules against `speed.cloudflare.com`, or configure custom **HTTPS** endpoints in **Settings**.
+- **GPS speedometer shows "Searching" or weak lock:** Step outdoors with a clear sky view (indoors or tinted train windows weaken satellite signal), turn system **Location** ON, and confirm **Precise Location** is granted.
