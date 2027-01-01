@@ -2,7 +2,18 @@ import React, { useCallback, useState } from "react";
 import { RefreshControl, Text, TouchableOpacity, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Device from "expo-device";
-import { Activity, Battery, Clock, Cpu, Gauge, Radio, ShieldCheck, SlidersHorizontal, Wifi } from "lucide-react-native";
+import {
+  Activity,
+  Battery,
+  ChevronRight,
+  Clock,
+  Cpu,
+  Gauge,
+  Radio,
+  ShieldCheck,
+  SlidersHorizontal,
+  Wifi,
+} from "lucide-react-native";
 import {
   DeviceInfoCard,
   EmptyState,
@@ -70,17 +81,19 @@ function VitalCell({ label, value, unit, meta, borderRight = false, borderBottom
 export default function HomeScreen() {
   const { colors, icon, radius, spacing, type, layout } = useTheme();
   const {
+    settings,
     permissionGranted,
     cellDetails,
     netDetails,
     wifiDetails,
     isRefreshing,
     pingLatency,
+    lastUpdatedAt,
     handleRefresh,
     requestPermission,
   } = useDashboardViewModel();
 
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [deviceSnap, setDeviceSnap] = useState<NativeDeviceSnapshot | null>(null);
   const [batterySnap, setBatterySnap] = useState<NativeBatterySnapshot | null>(null);
   const dbStatus = getDatabaseStatus();
@@ -95,14 +108,23 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshSystemVitals();
-      setLastUpdatedAt(Date.now());
-    }, [refreshSystemVitals])
+      setNowTick(Date.now());
+      const clockId = setInterval(() => {
+        setNowTick(Date.now());
+      }, 1000);
+      const vitalsInterval = Math.max(5000, settings.pollingIntervalMs || 5000);
+      const vitalsId = setInterval(refreshSystemVitals, vitalsInterval);
+      return () => {
+        clearInterval(clockId);
+        clearInterval(vitalsId);
+      };
+    }, [refreshSystemVitals, settings.pollingIntervalMs])
   );
 
   const onRefresh = useCallback(async () => {
     await handleRefresh();
     refreshSystemVitals();
-    setLastUpdatedAt(Date.now());
+    setNowTick(Date.now());
   }, [handleRefresh, refreshSystemVitals]);
 
   const sims = cellDetails ?? [];
@@ -145,6 +167,10 @@ export default function HomeScreen() {
   const signalQualityTone =
     primarySignal === null ? "neutral" : primarySignal >= -70 ? "success" : primarySignal >= -95 ? "warning" : "danger";
 
+  const handleOpenActiveLink = () => {
+    router.push(wifiConnected ? "/wifi-panel" : "/network");
+  };
+
   return (
     <ScreenShell
       refreshControl={
@@ -172,7 +198,7 @@ export default function HomeScreen() {
             label={netDetails?.ipAddress ? "Online" : "No active link"}
             tone={netDetails?.ipAddress ? "success" : "warning"}
           />
-          <StatusBadge label="Monitoring idle" tone="neutral" />
+          <StatusBadge label={`Auto ${Math.round((settings.pollingIntervalMs || 5000) / 1000)}s`} tone="neutral" />
         </View>
         {hasAnyLink ? <NetworkTechnologyBadge tech={primaryTech} band={primaryBand} active /> : null}
       </View>
@@ -186,9 +212,13 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {/* Primary Active Link Card */}
+      {/* Primary Active Link Card (tappable: opens Cellular or Wi-Fi) */}
       {hasAnyLink ? (
-        <View
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleOpenActiveLink}
+          accessibilityRole="button"
+          accessibilityLabel={wifiConnected ? "Open Wi-Fi diagnostics" : "Open cellular diagnostics"}
           style={{
             backgroundColor: colors.bgSurface,
             borderWidth: 1,
@@ -204,7 +234,7 @@ export default function HomeScreen() {
             <Text style={[type("label"), { color: colors.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
               {wifiConnected
                 ? `Active Wi-Fi · ${wifiDetails?.ssid}`
-                : `Active data · ${defaultSim?.carrier ?? "Cellular"}`}
+                : `Active data · ${defaultSim?.carrier ?? "Cellular"}${sims.length > 1 ? ` (+${sims.length - 1} SIM)` : ""}`}
             </Text>
             <StatusBadge label={signalQualityLabel} tone={signalQualityTone} />
           </View>
@@ -239,10 +269,17 @@ export default function HomeScreen() {
               borderTopColor: colors.borderHairline,
             }}
           >
-            <Text style={[type("caption"), { color: colors.textMuted }]}>{formatRelativeAge(lastUpdatedAt)}</Text>
-            <Text style={[type("captionMono"), { color: colors.textMuted }]}>Native API</Text>
+            <Text style={[type("caption"), { color: colors.textMuted }]}>
+              {formatRelativeAge(lastUpdatedAt, nowTick)}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Text style={[type("captionMono"), { color: colors.accentPrimary }]}>
+                {wifiConnected ? "Open Wi-Fi" : "Open cellular"}
+              </Text>
+              <ChevronRight size={13} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+            </View>
           </View>
-        </View>
+        </TouchableOpacity>
       ) : (
         <EmptyState
           title="No native telemetry available"
@@ -252,97 +289,6 @@ export default function HomeScreen() {
           iconNode={<Activity size={icon.empty} color={colors.textMuted} strokeWidth={icon.strokeWidth} />}
         />
       )}
-
-      {/* All Active SIM Subscriptions (SIM 1, SIM 2, ...) */}
-      {sims.length > 0 ? (
-        <View style={{ gap: spacing.sm }}>
-          <SectionHeader
-            title={`Cellular subscriptions (${sims.length})`}
-            actionLabel="Open cellular"
-            onActionPress={() => router.push("/network")}
-          />
-          <View
-            style={{
-              backgroundColor: colors.bgSurface,
-              borderWidth: 1,
-              borderColor: colors.borderHairline,
-              borderRadius: radius.card,
-              overflow: "hidden",
-            }}
-          >
-            {sims.map((sim, idx) => {
-              const slotNum = (sim.simId ?? idx) + 1;
-              const isLegacy = sim.radioTech === "WCDMA" || sim.radioTech === "GSM";
-              const sigVal = isLegacy ? cleanMetric(sim.rssi ?? sim.rsrp) : cleanMetric(sim.rsrp ?? sim.rssi);
-              const sigUnit = isLegacy ? "RSSI" : "RSRP";
-              const bandStr = sim.band !== null ? `${sim.radioTech === "NR" ? "n" : "B"}${sim.band}` : null;
-              const rsrq = cleanMetric(sim.rsrq);
-              const sinr = cleanMetric(sim.sinr);
-              const pci = cleanMetric(sim.pci);
-
-              return (
-                <View
-                  key={`home-sim-${sim.simId ?? idx}`}
-                  style={{
-                    padding: spacing.md,
-                    gap: spacing.xs,
-                    borderBottomWidth: idx === sims.length - 1 ? 0 : 1,
-                    borderBottomColor: colors.borderHairline,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: spacing.sm,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 1 }}>
-                      <Text
-                        style={[type("bodyMedium"), { color: colors.textPrimary, flexShrink: 1 }]}
-                        numberOfLines={1}
-                      >
-                        SIM {slotNum} · {sim.carrier ?? "Unknown"}
-                      </Text>
-                      {sim.isDefaultDataSim ? <StatusBadge label="DATA" tone="accent" /> : null}
-                    </View>
-                    <NetworkTechnologyBadge
-                      tech={sim.networkType || "Unknown"}
-                      band={bandStr}
-                      active={Boolean(sim.isDefaultDataSim)}
-                    />
-                  </View>
-
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: spacing.sm,
-                    }}
-                  >
-                    <Text
-                      style={[type("monoValue"), { color: sigVal !== null ? colors.textPrimary : colors.textMuted }]}
-                    >
-                      {sigVal !== null ? `${sigVal} dBm ${sigUnit}` : "Signal unavailable"}
-                    </Text>
-                    <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
-                      {[
-                        rsrq !== null ? `RSRQ ${rsrq}` : null,
-                        sinr !== null ? `SINR ${sinr}` : null,
-                        pci !== null ? `PCI ${pci}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || "No RF details"}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
 
       {/* Symmetric 2x2 Live Vitals Console */}
       <View

@@ -35,6 +35,7 @@ export function useDashboardViewModel() {
   const [selectedSimIndex, setSelectedSimIndex] = useState(0);
   const [isSystemExpanded, setIsSystemExpanded] = useState(false);
   const [isNeighborsExpanded, setIsNeighborsExpanded] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
 
   const prevTrafficRef = useRef<{ rx: number; tx: number; ts: number } | null>(null);
   const isPingingRef = useRef(false);
@@ -63,6 +64,7 @@ export function useDashboardViewModel() {
       setNetDetails(net);
       setWifiDetails(wifi);
       setNeighborCells(neighbors);
+      setLastUpdatedAt(Date.now());
 
       if (net && net.rxBytes != null && net.txBytes != null) {
         const now = Date.now();
@@ -181,6 +183,7 @@ export function useDashboardViewModel() {
     setIsSystemExpanded,
     isNeighborsExpanded,
     setIsNeighborsExpanded,
+    lastUpdatedAt,
     fadeAnims,
     slideAnims,
     handleRefresh,
