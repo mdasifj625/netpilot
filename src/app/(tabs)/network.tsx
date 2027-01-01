@@ -23,7 +23,7 @@ export default function NetworkScreen() {
   const { colors, icon, spacing } = useTheme();
   const { cellDetails, wifiDetails, netDetails } = useDashboardViewModel();
 
-  const activeSim = cellDetails && cellDetails.length > 0 ? cellDetails[0] : null;
+  const sims = cellDetails ?? [];
 
   return (
     <ScreenShell>
@@ -41,31 +41,36 @@ export default function NetworkScreen() {
 
       {segment === "cellular" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Cellular diagnostics" meta="Pure TurboModule rewrite scheduled for Stage 3" />
+          <SectionHeader
+            title={`Cellular diagnostics (${sims.length} SIM${sims.length === 1 ? "" : "s"})`}
+            meta="Pure TurboModule rewrite scheduled for Stage 3"
+          />
           {!isNativeCellularSupported ? (
             <EmptyState
               title="Cellular API unavailable"
               description="Android TelephonyManager APIs are unavailable on this platform. No simulated readings are shown."
               iconNode={<Radio size={icon.empty} color={colors.textMuted} strokeWidth={icon.strokeWidth} />}
             />
-          ) : activeSim ? (
-            <DeviceInfoCard
-              title={`SIM ${(activeSim.simId ?? 0) + 1} · ${activeSim.carrier ?? "Unknown"}`}
-              sourceNote="Native API"
-              rows={[
-                { label: "Network type", value: activeSim.networkType },
-                {
-                  label: "Band",
-                  value:
-                    activeSim.band !== null ? `${activeSim.radioTech === "NR" ? "n" : "B"}${activeSim.band}` : null,
-                },
-                { label: "RSRP", value: activeSim.rsrp !== null ? `${activeSim.rsrp} dBm` : null },
-                { label: "RSRQ", value: activeSim.rsrq !== null ? `${activeSim.rsrq} dB` : null },
-                { label: "SINR", value: activeSim.sinr !== null ? `${activeSim.sinr} dB` : null },
-                { label: "PCI", value: activeSim.pci },
-                { label: "CGI", value: activeSim.cgi },
-              ]}
-            />
+          ) : sims.length > 0 ? (
+            sims.map((sim, idx) => (
+              <DeviceInfoCard
+                key={`net-sim-${sim.simId ?? idx}`}
+                title={`SIM ${(sim.simId ?? idx) + 1} · ${sim.carrier ?? "Unknown"}${sim.isDefaultDataSim ? " (Data)" : ""}`}
+                sourceNote="Native API"
+                rows={[
+                  { label: "Network type", value: sim.networkType },
+                  {
+                    label: "Band",
+                    value: sim.band !== null ? `${sim.radioTech === "NR" ? "n" : "B"}${sim.band}` : null,
+                  },
+                  { label: "RSRP", value: sim.rsrp !== null ? `${sim.rsrp} dBm` : null },
+                  { label: "RSRQ", value: sim.rsrq !== null ? `${sim.rsrq} dB` : null },
+                  { label: "SINR", value: sim.sinr !== null ? `${sim.sinr} dB` : null },
+                  { label: "PCI", value: sim.pci },
+                  { label: "CGI", value: sim.cgi },
+                ]}
+              />
+            ))
           ) : (
             <EmptyState
               title="No registered cell returned"

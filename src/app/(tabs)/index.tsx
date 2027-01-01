@@ -6,7 +6,6 @@ import { Activity, Battery, Clock, Cpu, Gauge, Radio, ShieldCheck, SlidersHorizo
 import {
   DeviceInfoCard,
   EmptyState,
-  MetricCard,
   NetworkTechnologyBadge,
   PermissionCard,
   ScreenShell,
@@ -15,8 +14,58 @@ import {
   useTheme,
 } from "../../design-system";
 import { useDashboardViewModel } from "../../features/dashboard/useDashboardViewModel";
+import { computeUsageRatio, formatStorageGb } from "../../features/device/deviceFormatters";
+import {
+  readBatterySnapshot,
+  readDeviceSnapshot,
+  type NativeBatterySnapshot,
+  type NativeDeviceSnapshot,
+} from "../../infrastructure/native/deviceDiagnostics";
 import { getDatabaseStatus } from "../../infrastructure/database";
+import { formatRelativeAge } from "../../shared/result";
 import { cleanMetric } from "../../utils/networkMath";
+
+interface VitalCellProps {
+  label: string;
+  value: string | null;
+  unit?: string;
+  meta: string;
+  borderRight?: boolean;
+  borderBottom?: boolean;
+}
+
+function VitalCell({ label, value, unit, meta, borderRight = false, borderBottom = false }: VitalCellProps) {
+  const { colors, spacing, type } = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        padding: spacing.md,
+        gap: 3,
+        borderRightWidth: borderRight ? 1 : 0,
+        borderBottomWidth: borderBottom ? 1 : 0,
+        borderColor: colors.borderHairline,
+      }}
+    >
+      <Text style={[type("label"), { color: colors.textSecondary }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+        <Text
+          style={[type("metricCard"), { color: value !== null ? colors.textPrimary : colors.textMuted }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {value ?? "—"}
+        </Text>
+        {value !== null && unit ? <Text style={[type("caption"), { color: colors.textSecondary }]}>{unit}</Text> : null}
+      </View>
+      <Text style={[type("captionMono"), { color: colors.textMuted }]} numberOfLines={1}>
+        {meta}
+      </Text>
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const { colors, icon, radius, spacing, type, layout } = useTheme();
@@ -32,45 +81,69 @@ export default function HomeScreen() {
   } = useDashboardViewModel();
 
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
+  const [deviceSnap, setDeviceSnap] = useState<NativeDeviceSnapshot | null>(null);
+  const [batterySnap, setBatterySnap] = useState<NativeBatterySnapshot | null>(null);
   const dbStatus = getDatabaseStatus();
+
+  const refreshSystemVitals = useCallback(() => {
+    const dev = readDeviceSnapshot();
+    setDeviceSnap(dev.status === "ok" ? dev.data : null);
+    const bat = readBatterySnapshot();
+    setBatterySnap(bat.status === "ok" ? bat.data : null);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
+      refreshSystemVitals();
       setLastUpdatedAt(Date.now());
-    }, [])
+    }, [refreshSystemVitals])
   );
 
   const onRefresh = useCallback(async () => {
     await handleRefresh();
+    refreshSystemVitals();
     setLastUpdatedAt(Date.now());
-  }, [handleRefresh]);
+  }, [handleRefresh, refreshSystemVitals]);
 
-  const activeSim = cellDetails && cellDetails.length > 0 ? cellDetails[0] : null;
+  const sims = cellDetails ?? [];
   const wifiConnected = Boolean(wifiDetails?.ssid);
-  const hasAnyLink = wifiConnected || Boolean(activeSim) || Boolean(netDetails?.ipAddress);
+  const defaultSim = sims.find((s) => s.isDefaultDataSim) ?? sims[0] ?? null;
+  const hasAnyLink = wifiConnected || sims.length > 0 || Boolean(netDetails?.ipAddress);
 
-  const primarySignal = wifiConnected ? (wifiDetails?.level ?? null) : cleanMetric(activeSim?.rsrp ?? activeSim?.rssi);
-  const primaryTech = wifiConnected ? "Wi-Fi" : activeSim?.networkType || "Cellular";
+  const primarySignal = wifiConnected
+    ? (wifiDetails?.level ?? null)
+    : cleanMetric(defaultSim?.rsrp ?? defaultSim?.rssi);
+  const primaryTech = wifiConnected ? "Wi-Fi" : defaultSim?.networkType || "Cellular";
   const primaryBand = wifiConnected
     ? wifiDetails?.frequency
       ? `${wifiDetails.frequency} MHz`
       : null
-    : activeSim?.band
-      ? `${activeSim.radioTech === "NR" ? "n" : "B"}${activeSim.band}`
+    : defaultSim?.band
+      ? `${defaultSim.radioTech === "NR" ? "n" : "B"}${defaultSim.band}`
       : null;
+
+  const ramUsage = computeUsageRatio(deviceSnap?.totalRamBytes ?? null, deviceSnap?.availRamBytes ?? null);
+  const storageUsage = computeUsageRatio(deviceSnap?.storageTotalBytes ?? null, deviceSnap?.storageAvailBytes ?? null);
+  const ramFree = formatStorageGb(deviceSnap?.availRamBytes ?? null, 1);
+  const ramTotal = formatStorageGb(deviceSnap?.totalRamBytes ?? null, 1);
+  const storageFree = formatStorageGb(deviceSnap?.storageAvailBytes ?? null, 0);
+  const storageTotal = formatStorageGb(deviceSnap?.storageTotalBytes ?? null, 0);
 
   const quickActions = [
     { label: "Cellular", icon: Radio, onPress: () => router.push("/network") },
     { label: "Engineering", icon: SlidersHorizontal, onPress: () => router.push("/tools") },
     { label: "Wi-Fi", icon: Wifi, onPress: () => router.push("/wifi-panel") },
     { label: "Speed test", icon: Gauge, onPress: () => router.push("/speed-panel") },
-    { label: "Device", icon: Cpu, onPress: () => router.push("/device") },
+    { label: "Hardware", icon: Cpu, onPress: () => router.push("/device") },
     { label: "Battery", icon: Battery, onPress: () => router.push("/device") },
     { label: "History", icon: Clock, onPress: () => router.push("/history") },
     { label: "Privacy", icon: ShieldCheck, onPress: () => router.push("/privacy") },
   ];
 
-  const totalRamGb = Device.totalMemory ? (Device.totalMemory / 1024 / 1024 / 1024).toFixed(1) : null;
+  const signalQualityLabel =
+    primarySignal === null ? "Unavailable" : primarySignal >= -70 ? "Good" : primarySignal >= -95 ? "Fair" : "Poor";
+  const signalQualityTone =
+    primarySignal === null ? "neutral" : primarySignal >= -70 ? "success" : primarySignal >= -95 ? "warning" : "danger";
 
   return (
     <ScreenShell
@@ -84,16 +157,22 @@ export default function HomeScreen() {
         />
       }
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ gap: 4 }}>
-          <Text style={[type("body"), { color: colors.textSecondary }]}>Device and network overview</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <StatusBadge
-              label={netDetails?.ipAddress ? "Online" : "No active link"}
-              tone={netDetails?.ipAddress ? "success" : "warning"}
-            />
-            <StatusBadge label="Monitoring idle" tone="neutral" />
-          </View>
+      {/* Status Strip */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: spacing.sm,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <StatusBadge
+            label={netDetails?.ipAddress ? "Online" : "No active link"}
+            tone={netDetails?.ipAddress ? "success" : "warning"}
+          />
+          <StatusBadge label="Monitoring idle" tone="neutral" />
         </View>
         {hasAnyLink ? <NetworkTechnologyBadge tech={primaryTech} band={primaryBand} active /> : null}
       </View>
@@ -107,60 +186,61 @@ export default function HomeScreen() {
         />
       ) : null}
 
+      {/* Primary Active Link Card */}
       {hasAnyLink ? (
-        <View style={{ gap: spacing.md }}>
-          <MetricCard
-            hero
-            label={wifiConnected ? `Wi-Fi · ${wifiDetails?.ssid}` : `Cellular · ${activeSim?.carrier ?? "Unknown"}`}
-            value={primarySignal}
-            unit="dBm"
-            source="native_api"
-            timestamp={lastUpdatedAt}
-            available={primarySignal !== null}
-            unavailableReason="Signal unavailable"
-            statusLabel={
-              primarySignal === null
-                ? "Unavailable"
-                : primarySignal >= -70
-                  ? "Good"
-                  : primarySignal >= -95
-                    ? "Fair"
-                    : "Poor"
-            }
-            statusTone={
-              primarySignal === null
-                ? "neutral"
-                : primarySignal >= -70
-                  ? "success"
-                  : primarySignal >= -95
-                    ? "warning"
-                    : "danger"
-            }
-          />
+        <View
+          style={{
+            backgroundColor: colors.bgSurface,
+            borderWidth: 1,
+            borderColor: colors.borderHairline,
+            borderRadius: radius.card,
+            padding: spacing.lg,
+            gap: spacing.sm,
+          }}
+        >
+          <View
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}
+          >
+            <Text style={[type("label"), { color: colors.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+              {wifiConnected
+                ? `Active Wi-Fi · ${wifiDetails?.ssid}`
+                : `Active data · ${defaultSim?.carrier ?? "Cellular"}`}
+            </Text>
+            <StatusBadge label={signalQualityLabel} tone={signalQualityTone} />
+          </View>
 
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            <View style={{ flex: 1 }}>
-              <MetricCard
-                label="Latency"
-                value={pingLatency !== null ? pingLatency.toFixed(0) : null}
-                unit="ms"
-                source="native_api"
-                timestamp={pingLatency !== null ? lastUpdatedAt : null}
-                available={pingLatency !== null}
-                unavailableReason="No ping reply"
-              />
+          <View
+            style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+              <Text
+                style={[type("metricHero"), { color: primarySignal !== null ? colors.textPrimary : colors.textMuted }]}
+              >
+                {primarySignal ?? "—"}
+              </Text>
+              {primarySignal !== null ? (
+                <Text style={[type("label"), { color: colors.textSecondary }]}>dBm</Text>
+              ) : null}
             </View>
-            <View style={{ flex: 1 }}>
-              <MetricCard
-                label="Total RAM"
-                value={totalRamGb}
-                unit="GB"
-                source="reported"
-                timestamp={totalRamGb ? lastUpdatedAt : null}
-                available={totalRamGb !== null}
-                unavailableReason="Unavailable"
-              />
-            </View>
+            <Text style={[type("captionMono"), { color: colors.textSecondary }]}>
+              {wifiConnected && wifiDetails?.linkSpeed != null
+                ? `${wifiDetails.linkSpeed} Mbps link`
+                : (netDetails?.ipAddress ?? "No IPv4")}
+            </Text>
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingTop: spacing.xs,
+              borderTopWidth: 1,
+              borderTopColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]}>{formatRelativeAge(lastUpdatedAt)}</Text>
+            <Text style={[type("captionMono"), { color: colors.textMuted }]}>Native API</Text>
           </View>
         </View>
       ) : (
@@ -173,7 +253,156 @@ export default function HomeScreen() {
         />
       )}
 
-      <View style={{ gap: spacing.md }}>
+      {/* All Active SIM Subscriptions (SIM 1, SIM 2, ...) */}
+      {sims.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader
+            title={`Cellular subscriptions (${sims.length})`}
+            actionLabel="Open cellular"
+            onActionPress={() => router.push("/network")}
+          />
+          <View
+            style={{
+              backgroundColor: colors.bgSurface,
+              borderWidth: 1,
+              borderColor: colors.borderHairline,
+              borderRadius: radius.card,
+              overflow: "hidden",
+            }}
+          >
+            {sims.map((sim, idx) => {
+              const slotNum = (sim.simId ?? idx) + 1;
+              const isLegacy = sim.radioTech === "WCDMA" || sim.radioTech === "GSM";
+              const sigVal = isLegacy ? cleanMetric(sim.rssi ?? sim.rsrp) : cleanMetric(sim.rsrp ?? sim.rssi);
+              const sigUnit = isLegacy ? "RSSI" : "RSRP";
+              const bandStr = sim.band !== null ? `${sim.radioTech === "NR" ? "n" : "B"}${sim.band}` : null;
+              const rsrq = cleanMetric(sim.rsrq);
+              const sinr = cleanMetric(sim.sinr);
+              const pci = cleanMetric(sim.pci);
+
+              return (
+                <View
+                  key={`home-sim-${sim.simId ?? idx}`}
+                  style={{
+                    padding: spacing.md,
+                    gap: spacing.xs,
+                    borderBottomWidth: idx === sims.length - 1 ? 0 : 1,
+                    borderBottomColor: colors.borderHairline,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, flexShrink: 1 }}>
+                      <Text
+                        style={[type("bodyMedium"), { color: colors.textPrimary, flexShrink: 1 }]}
+                        numberOfLines={1}
+                      >
+                        SIM {slotNum} · {sim.carrier ?? "Unknown"}
+                      </Text>
+                      {sim.isDefaultDataSim ? <StatusBadge label="DATA" tone="accent" /> : null}
+                    </View>
+                    <NetworkTechnologyBadge
+                      tech={sim.networkType || "Unknown"}
+                      band={bandStr}
+                      active={Boolean(sim.isDefaultDataSim)}
+                    />
+                  </View>
+
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <Text
+                      style={[type("monoValue"), { color: sigVal !== null ? colors.textPrimary : colors.textMuted }]}
+                    >
+                      {sigVal !== null ? `${sigVal} dBm ${sigUnit}` : "Signal unavailable"}
+                    </Text>
+                    <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
+                      {[
+                        rsrq !== null ? `RSRQ ${rsrq}` : null,
+                        sinr !== null ? `SINR ${sinr}` : null,
+                        pci !== null ? `PCI ${pci}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "No RF details"}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Symmetric 2x2 Live Vitals Console */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          overflow: "hidden",
+        }}
+      >
+        <View style={{ flexDirection: "row" }}>
+          <VitalCell
+            label="Latency"
+            value={pingLatency !== null ? pingLatency.toFixed(0) : null}
+            unit="ms"
+            meta={pingLatency !== null ? "Ping reply" : "No reply"}
+            borderRight
+            borderBottom
+          />
+          <VitalCell
+            label="Battery"
+            value={
+              batterySnap?.levelPct !== null && batterySnap?.levelPct !== undefined
+                ? String(batterySnap.levelPct)
+                : null
+            }
+            unit="%"
+            meta={
+              batterySnap
+                ? [
+                    batterySnap.status,
+                    batterySnap.temperatureC !== null ? `${batterySnap.temperatureC.toFixed(1)}°C` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Android only"
+            }
+            borderBottom
+          />
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          <VitalCell
+            label="RAM free"
+            value={ramFree}
+            meta={ramTotal && ramUsage ? `of ${ramTotal} · ${ramUsage.usedPercent}% used` : "Android only"}
+            borderRight
+          />
+          <VitalCell
+            label="Storage free"
+            value={storageFree}
+            meta={
+              storageTotal && storageUsage ? `of ${storageTotal} · ${storageUsage.usedPercent}% used` : "Android only"
+            }
+          />
+        </View>
+      </View>
+
+      {/* Quick Actions */}
+      <View style={{ gap: spacing.sm }}>
         <SectionHeader title="Quick actions" />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
           {quickActions.map(({ label, icon: ActionIcon, onPress }) => (
@@ -185,13 +414,12 @@ export default function HomeScreen() {
               style={{
                 width: "48.6%",
                 flexGrow: 1,
-                minHeight: layout.touchTargetMin + 4,
+                minHeight: layout.touchTargetMin,
                 backgroundColor: colors.bgSurface,
                 borderWidth: 1,
                 borderColor: colors.borderHairline,
                 borderRadius: radius.card,
                 paddingHorizontal: spacing.md,
-                paddingVertical: spacing.md,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing.sm,
@@ -223,7 +451,6 @@ export default function HomeScreen() {
             label: "Local database",
             value: dbStatus.available ? `${dbStatus.name} (v${dbStatus.schemaVersion})` : "Unavailable (web)",
           },
-          { label: "Battery / live RAM", value: null, unavailableReason: "Scheduled in Stage 2" },
         ]}
       />
     </ScreenShell>
