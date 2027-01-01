@@ -66,7 +66,7 @@ flowchart TB
 - **`src/infrastructure/database/`**: Single `netpilot.db` instance, ordered `PRAGMA user_version` migrations, repositories, pagination, batch writes, 30-day default retention service, JSON backup/restore validator, and `PRAGMA integrity_check`.
 - **`src/infrastructure/storage/`**: MMKV-backed Zustand preferences (`themeMode`, `retentionDays`, `pollingIntervalMs`, `homeCardOrder`, `reportRedactionDefaults`, etc.).
 - **`src/shared/`**: Pure math, formatting, unit conversions, error sanitization, and URL validators.
-- **`modules/*`**: Pure React Native TurboModules authored with `Native*Spec.ts` (Codegen) + Kotlin `BaseReactPackage` / `TurboModule`. Legacy NetPilot Expo Modules (`cellular-diagnostics`, `wifi-analyzer`, `lan-scanner`, `network-speed`) are migrated in Stages 3–4 as tracked in `PROJECT_STATUS.md`.
+- **`modules/*`**: Pure React Native TurboModules authored with `Native*Spec.ts` (Codegen) + Kotlin `BaseReactPackage` / `TurboModule`. Legacy NetPilot Expo Modules (`cellular-diagnostics`, `wifi-analyzer`, `lan-scanner`, `network-speed`) are migrated in Stages 3–4 as tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Migration Transition Status (Stage 1)
 

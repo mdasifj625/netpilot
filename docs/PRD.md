@@ -46,4 +46,4 @@ Target users are **advanced Android users, network/software engineers, RF enthus
 
 ## 4. Success Criteria (Definition of Done)
 
-Every feature passes all 12 items in `docs/upgrade.md` §26: real implementation, correct native API, typed contracts, permission denial handling, unsupported-device handling, unavailable-field rendering, lifecycle cleanup, loading/error states, automated tests, documentation, successful Android build, and explicit physical-device verification status in `PROJECT_STATUS.md`.
+Every feature passes all 12 items in `docs/upgrade.md` §26: real implementation, correct native API, typed contracts, permission denial handling, unsupported-device handling, unavailable-field rendering, lifecycle cleanup, loading/error states, automated tests, documentation, successful Android build, and explicit physical-device verification status in [PROJECT_STATUS.md](PROJECT_STATUS.md).

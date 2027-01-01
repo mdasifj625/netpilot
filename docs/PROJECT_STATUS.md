@@ -12,7 +12,7 @@
 ## Completed Features (Stage 1 — Foundation)
 
 - **Core Documentation & ADRs:**
-  - `AGENTS.md`, `PROJECT_STATUS.md`, `docs/PRD.md` (with full Requirements Traceability Matrix), `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/UI_UX.md`.
+  - `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PRD.md` (with full Requirements Traceability Matrix), `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/UI_UX.md`.
   - `docs/ADR/0001` through `0008` (Expo shell + pure TurboModules, SQLite versioned migrations, unslop + Section 20 palette, zero-mock policy, preserving GPS Speedometer under Tools, ADB import-only/no-shell, phased `v2.1` heatmap / `v2.2` PCAP, SQLCipher/Keystore honest evaluation).
 - **Identity, SDK & Lint Baseline:**
   - Preserved `NetPilot` branding (`com.superhero.netpilot`, scheme `netpilot`, `netpilot.db`) per user instruction; bumped `version` to `2.0.0` and `minSdkVersion` to `26` (Android 8.0+).

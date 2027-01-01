@@ -24,7 +24,7 @@ This repository builds **NetPilot** (`com.superhero.netpilot`), a local-only, ad
    - Every diagnostic metric displays **value, unit, source, timestamp, and availability**.
    - Minimum `48×48dp` touch targets, TalkBack labels, font scaling, never color-only status.
 9. **Modular architecture.** Keep `src/app/` screens thin. Separate `design-system/`, `features/*`, `infrastructure/`, and `shared/`. Do not create giant screen files (>350–400 lines without splitting).
-10. **Quality gates & honesty.** Do not suppress TypeScript (`@ts-ignore`, `any` hacks) or Kotlin errors. Keep **Android Lint enabled** (do not re-introduce `withAndroidDisableLint.js`). Never claim a test, build, or hardware check passed unless actually executed and verified. Update `PROJECT_STATUS.md` after every stage milestone.
+10. **Quality gates & honesty.** Do not suppress TypeScript (`@ts-ignore`, `any` hacks) or Kotlin errors. Keep **Android Lint enabled** (do not re-introduce `withAndroidDisableLint.js`). Never claim a test, build, or hardware check passed unless actually executed and verified. Update `docs/PROJECT_STATUS.md` after every stage milestone.
 
 ## Repository Layout
 
@@ -55,4 +55,4 @@ maestro/                     # End-to-end Maestro flows (12 required flows)
 
 ## Stage Checkpoint Protocol
 
-Stages 1–7 execute with a **review checkpoint after every stage**: update `PROJECT_STATUS.md`, run all applicable checks, make a clean git commit for the stage, report exact results and honest limitations, and wait for review before starting the next stage.
+Stages 1–7 execute with a **review checkpoint after every stage**: update `docs/PROJECT_STATUS.md`, run all applicable checks, make a clean git commit for the stage, report exact results and honest limitations, and wait for review before starting the next stage.
