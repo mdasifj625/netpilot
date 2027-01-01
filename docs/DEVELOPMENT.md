@@ -79,10 +79,44 @@ maestro test maestro/
 
 ---
 
-## 5. Pre-Release & Hardware Checklist
+## 5. Release Process (Automated via GitHub Actions)
 
-- [ ] `yarn verify` passes (0 TS, ESLint, ktlint, Prettier, unit, Jest failures)
-- [ ] `yarn test:native` passes across all 8 modules
-- [ ] `docs/USER_MANUAL.md` synced via `yarn docs:sync`
-- [ ] Physical device checks: dual-SIM LTE/5G NR freshness, Wi-Fi 6/6E/7 `TransportInfo`, LAN ICMP vs TCP separation, 1 Gbps speed test gauge & caps, Sensor Lab ~10 Hz + unregister, `NetworkCallback` transitions, GPS Speedometer & HUD mirror, Dark/AMOLED/Light contrast & font scaling
+`.github/workflows/release.yml` triggers automatically on any pushed tag matching `v*` (or manual `workflow_dispatch`).
+
+### Step-by-Step Release Checklist
+
+1. **Bump version:** Update `version` in `package.json` and `expo.version` in `app.json` (and `expo.android.versionCode` if distributing store/upgrade builds).
+2. **Update `CHANGELOG.md`:** Add a matching section at the top using the exact heading format:
+   ```markdown
+   ## [X.Y.Z] — YYYY-MM-DD
+   ```
+   *(The workflow matches `## [X.Y.Z]` literally using `package.json`'s `version`.)*
+3. **Sync manual & docs:** If user-facing behavior changed, update `docs/USER_MANUAL.md`, run `yarn docs:sync`, and update `docs/PROJECT_STATUS.md`.
+4. **Verify locally:**
+   ```bash
+   yarn format && yarn verify
+   yarn test:native   # when Kotlin modules changed
+   ```
+5. **Merge, tag, and push:**
+   ```bash
+   git checkout main
+   git merge --no-ff feat/<branch> -m "release: NetPilot vX.Y.Z"
+   git tag -a vX.Y.Z -m "NetPilot vX.Y.Z"
+   git push origin main --tags
+   ```
+
+### What GitHub Actions Does Automatically
+
+1. Checks out code, sets up Java 17 & Node 22, installs deps (`yarn install --frozen-lockfile`).
+2. Runs `npx expo prebuild --platform android --no-install`.
+3. Runs `./gradlew :react-native-worklets:generateCodegenArtifactsFromSchema assembleRelease` with signing secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and cleans up `keystore.jks` afterward.
+4. Organizes universal, `armeabi-v7a`, and `arm64-v8a` APKs and uploads them as build artifacts (30-day retention).
+5. Extracts the matching `## [VERSION]` section from `CHANGELOG.md` into `release-notes.md` (falls back to GitHub's `generate_release_notes: true` if no matching section is found).
+6. Publishes the GitHub Release with all APKs attached.
+
+### Hardware Verification Checklist
+
+- [ ] Dual-SIM LTE/5G NR freshness, Wi-Fi 6/6E/7 `TransportInfo`, LAN ICMP vs TCP separation
+- [ ] 1 Gbps speed test gauge & caps, Sensor Lab ~10 Hz + unregister, `NetworkCallback` transitions
+- [ ] GPS Speedometer & HUD mirror, Dark/AMOLED/Light contrast & font scaling
 - [ ] `maestro test maestro/` passes on target device
