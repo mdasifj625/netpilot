@@ -21,6 +21,10 @@ interface ResourceMeterProps {
 function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: ResourceMeterProps) {
   const { colors, radius, spacing, type } = useTheme();
   const usage = computeUsageRatio(totalBytes, availBytes);
+  const freeNum =
+    availBytes !== null && Number.isFinite(availBytes) && availBytes >= 0
+      ? (availBytes / (1024 * 1024 * 1024)).toFixed(decimals)
+      : null;
   const freeStr = formatStorageGb(availBytes, decimals);
   const totalStr = formatStorageGb(totalBytes, decimals);
   const usedStr = usage ? formatStorageGb(usage.usedBytes, decimals) : null;
@@ -35,6 +39,7 @@ function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: R
       accessibilityLabel={`${label}, ${freeStr ?? "unavailable"} free${totalStr ? ` of ${totalStr}` : ""}${usedStr ? `, ${usedStr} used (${pct}%)` : ""}`}
       style={{
         flex: 1,
+        minWidth: 0,
         backgroundColor: colors.bgSurface,
         borderWidth: 1,
         borderColor: colors.borderHairline,
@@ -47,15 +52,20 @@ function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: R
         {label}
       </Text>
 
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, minWidth: 0 }}>
         <Text
-          style={[type("metricCard"), { color: freeStr ? colors.textPrimary : colors.textMuted }]}
+          style={[type("metricCard"), { color: freeNum ? colors.textPrimary : colors.textMuted, flexShrink: 1 }]}
           numberOfLines={1}
           adjustsFontSizeToFit
+          minimumFontScale={0.75}
         >
-          {freeStr ?? "—"}
+          {freeNum ?? "—"}
         </Text>
-        {freeStr ? <Text style={[type("caption"), { color: colors.textMuted }]}>free</Text> : null}
+        {freeNum ? (
+          <Text style={[type("caption"), { color: colors.textMuted, flexShrink: 0 }]} numberOfLines={1}>
+            GB free
+          </Text>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: 2 }}>
@@ -82,7 +92,12 @@ function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: R
         <Text style={[type("captionMono"), { color: pctColor, fontWeight: "600" }]}>{usage ? `${pct}%` : "—"}</Text>
       </View>
 
-      <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
+      <Text
+        style={[type("caption"), { color: colors.textSecondary }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+      >
         {usedStr && totalStr ? `${usedStr} / ${totalStr} used` : "Unavailable"}
       </Text>
 

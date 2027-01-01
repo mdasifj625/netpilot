@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { DeviceInfoCard, StatusBadge, useTheme } from "../../../design-system";
+import { StatusBadge, useTheme } from "../../../design-system";
 import type { NativeBatterySnapshot } from "../../../infrastructure/native/deviceDiagnostics";
 import { formatRelativeAge } from "../../../shared/result";
 import {
@@ -230,45 +230,160 @@ export function BatteryPanel({ snapshot }: BatteryPanelProps) {
         </View>
       </View>
 
-      <DeviceInfoCard
-        title="Battery details"
-        sourceNote="BatteryManager"
-        timestamp={snapshot.timestamp}
-        rows={[
-          { label: "Technology", value: snapshot.technology, unavailableReason: "Not reported" },
-          { label: "Battery present", value: snapshot.present === null ? null : snapshot.present ? "Yes" : "No" },
-          { label: "Average current", value: currentAvgMa, unavailableReason: "OEM unsupported" },
-          {
-            label: "Charge counter (estimate)",
-            value: chargeCounterMah,
-            source: "Estimate — not factory-verified",
-            unavailableReason: "OEM unsupported",
-          },
-          {
-            label: "Energy counter",
-            value: snapshot.energyCounterNwh !== null ? `${snapshot.energyCounterNwh} nWh` : null,
-            unavailableReason: "OEM unsupported",
-          },
-          {
-            label: "Cycle count",
-            value: snapshot.cycleCount,
-            source: "Android 14+ (API 34+) OEM-dependent",
-            unavailableReason: "Not exposed on this OS/OEM",
-          },
-          {
-            label: "Battery manufacture date",
-            value: formatEpochDate(snapshot.manufacturingDateMs),
-            source: "Battery only (API 34+ OEM-dependent)",
-            unavailableReason: "Not exposed by OEM",
-          },
-          {
-            label: "Battery first usage date",
-            value: formatEpochDate(snapshot.firstUsageDateMs),
-            source: "Battery only (API 34+ OEM-dependent)",
-            unavailableReason: "Not exposed by OEM",
-          },
-        ]}
-      />
+      {/* Compact Battery Details Card */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.borderHairline,
+          }}
+        >
+          <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Battery details</Text>
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            {`BatteryManager · ${formatRelativeAge(snapshot.timestamp)}`}
+          </Text>
+        </View>
+
+        {/* Row 1: Technology | Present | Avg current */}
+        <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+          {[
+            { label: "Technology", value: snapshot.technology ?? "Not reported" },
+            { label: "Present", value: snapshot.present === null ? "—" : snapshot.present ? "Yes" : "No" },
+            { label: "Avg current", value: currentAvgMa ?? "OEM n/a" },
+          ].map((item, idx) => (
+            <View
+              key={item.label}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                gap: 1,
+                borderRightWidth: idx < 2 ? 1 : 0,
+                borderColor: colors.borderHairline,
+              }}
+            >
+              <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                {item.label}
+              </Text>
+              <Text
+                style={[
+                  type("monoValue"),
+                  { color: item.value === "—" || item.value === "OEM n/a" ? colors.textMuted : colors.textPrimary },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+              >
+                {item.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Row 2: Charge counter (estimate) | Energy counter */}
+        <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+              borderRightWidth: 1,
+              borderColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              Charge counter (est.)
+            </Text>
+            <Text
+              style={[type("monoValue"), { color: chargeCounterMah ? colors.textPrimary : colors.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {chargeCounterMah ?? "OEM unsupported"}
+            </Text>
+          </View>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              Energy counter
+            </Text>
+            <Text
+              style={[
+                type("monoValue"),
+                { color: snapshot.energyCounterNwh !== null ? colors.textPrimary : colors.textMuted },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {snapshot.energyCounterNwh !== null ? `${snapshot.energyCounterNwh} nWh` : "OEM unsupported"}
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 3: Cycle count | Manufacture date | First usage date (API 34+ OEM-dependent) */}
+        <View style={{ flexDirection: "row" }}>
+          {[
+            {
+              label: "Cycles (API 34+)",
+              value: snapshot.cycleCount !== null ? String(snapshot.cycleCount) : "Not exposed",
+            },
+            { label: "Mfg. date", value: formatEpochDate(snapshot.manufacturingDateMs) ?? "Not exposed" },
+            { label: "First usage", value: formatEpochDate(snapshot.firstUsageDateMs) ?? "Not exposed" },
+          ].map((item, idx) => (
+            <View
+              key={item.label}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                gap: 1,
+                borderRightWidth: idx < 2 ? 1 : 0,
+                borderColor: colors.borderHairline,
+              }}
+            >
+              <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                {item.label}
+              </Text>
+              <Text
+                style={[
+                  type("captionMono"),
+                  { color: item.value === "Not exposed" ? colors.textMuted : colors.textPrimary },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+              >
+                {item.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
 
       <View
         style={{
