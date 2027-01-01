@@ -3,11 +3,28 @@
 > Updated after every milestone. Only executed and verified checks are marked passing. Hardware-dependent validations are explicitly marked pending when no physical device is attached.
 
 **Branch:** `feat/netpilot-v2` (branched from `main` @ `v1.5.0` `89ed874`)  
-**Current Stage:** **Stage 2 — Device Information** (**Complete — Awaiting Stage 2 Review Checkpoint**)  
+**Current Stage:** **Stage 3 — Cellular** (**Complete — Awaiting Stage 3 Review Checkpoint**)  
 **App ID:** `com.superhero.netpilot` (`version 2.0.0`, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`)  
 **Environment:** Node `v22.22.3`, OpenJDK `17.0.21.1`, Android SDK `34–37.0`, Build Tools `37.0.0`, Gradle `9.4.1`, Kotlin `2.2.10`, no ADB device attached, Maestro not installed.
 
 ---
+
+## Completed Features (Stage 3 — Cellular)
+
+- **Pure Kotlin TurboModule `modules/cellular-diagnostics` (`@netpilot/cellular-diagnostics`):**
+  - Removed `expo-module.config.json` and `expo-modules-core` dependency; replaced with Codegen spec (`src/specs/NativeCellularDiagnostics.ts`), `BaseReactPackage` (`CellularDiagnosticsPackage.kt`), `CellularMath.kt`, `CellularSignalHelper.kt`, `NetworkDetailsMapper.kt`, and `CellularDiagnosticsModule.kt` (`NetPilotCellularDiagnostics`).
+  - Added event-driven `TelephonyCallback` (API 31+) with `PhoneStateListener` fallback (API 26–30) on a single-thread executor, unregistered cleanly on `stopSignalListener()` and `invalidate()`.
+  - Fixed LTE↔NR cross-technology contamination in `applySignalStrengthFallback` via `CellularMath.shouldApplyFallback(resolvedRadioTech, strengthRadioTech)`.
+  - Fixed NR band lookup overlap where `n77` (`620000..680000`) shadowed `n78` (`620000..653333`) in `CellularMath.getNrBand`.
+  - Added per-SIM fields: `subscriptionId`, `voiceNetworkType`, `dataState`, `isRoaming`, `mcc`, `mnc`, `plmn`, LTE `cqi`/`timingAdvance`/`bandwidthKhz`, separated NR `ssRsrp`/`ssRsrq`/`ssSinr` and `csiRsrp`/`csiRsrq`/`csiSinr`, `CellInfoCdma`, `cellTimestampMs`, `isStale`, and `signalSource`.
+  - Zero-mock typed wrapper (`src/infrastructure/native/cellularDiagnostics.ts`) returning `NativeResult<T>`.
+- **Modular Cellular UI & Cross-Screen Design Consistency:**
+  - Built `src/features/cellular/` (`cellularFormatters.ts`, `CompactSimCard.tsx`, `NeighborCellsPanel.tsx`, `CellularPanel.tsx`) and wired `src/app/(tabs)/network.tsx`.
+  - Compact dual-SIM cards keep both SIMs visible without scrolling; tapping expands full RF, LTE `CQI`/`TA`/`bandwidth`, NR `SS-*`/`CSI-*`, PLMN, source, and cell age details.
+  - Added 3GPP-aligned LTE/5G NR RSRP vs legacy RSSI vs Wi-Fi RSSI thresholds on Home (`3f183ca`) and Cellular.
+  - Redesigned Home 2×2 vitals cards to prevent narrow-screen truncation (`92a229f`) and restored best-effort `Radio info` shortcut card on Home (`e67ce4a`).
+  - Added best-effort **Diagnostic dial codes** reference section (`tel:` dialer prefill only, OEM-dependent) to `src/app/(tabs)/tools.tsx`.
+  - Migrated remaining legacy core screens (`settings.tsx`, `about.tsx`, `manual.tsx`, `MarkdownViewer.tsx`) to the matte `unslop` design system (`useTheme()`, zero glow blobs, Light/Dark/AMOLED support).
 
 ## Completed Features (Stage 2 — Device Information)
 
@@ -51,11 +68,10 @@
 
 ## In-Progress Features
 
-- None (paused at Stage 2 review checkpoint).
+- None (paused at Stage 3 review checkpoint).
 
 ## Planned / Pending Stages
 
-- **Stage 3 — Cellular:** Rewrite `cellular-diagnostics` as pure TurboModule (`TelephonyCallback`, `ServiceState`, `CellInfoCdma`, fix LTE/NR fallback bug, CQI/TA/BW, dual-SIM, neighbors) + Radio & Engineering Centre matrix UI.
 - **Stage 4 — Wi-Fi & Internet:** Rewrite `wifi-analyzer` (`TransportInfo`, 2.4/5/6 GHz overlapping spectrum, mesh grouping), `lan-scanner`, `network-speed` (duration, payload, memory caps, data estimate, TCP/HTTPS, IPv4/v6, Cloudflare usage policy).
 - **Stage 5 — Sensors & Developer Utilities:** `sensor-lab` TurboModule (11 featured sensors + catalog + oscilloscope + opt-in recording) + all 20 isolated Developer Toolbox tools + `Advanced Access & ADB` importer + unslopped `GPS Speedometer`.
 - **Stage 6 — Monitoring, History & Reporting:** `network-monitor` TurboModule (event-driven + WorkManager + opt-in FGS), legacy `network_history` → `speed_test_results` migration copy, full `Home` & `History`, `Diagnostic Report Builder` (`JSON`, `CSV`, `PDF`), full `Privacy centre`.
@@ -67,31 +83,35 @@
 - Physical Android device (LTE/5G dual-SIM, Wi-Fi 6/6E/7, sensors, battery current/temp) is **not attached** in this environment; runtime launch & modem checks are pending.
 - **Maestro CLI** is **not installed** in this environment (12 E2E flows will be authored in Stage 7; execution pending).
 
-## Tests Executed (Stage 2)
+## Tests Executed (Stage 3)
 
 - `yarn verify` — **PASSED** (exit 0):
   - `yarn docs:sync` drift check, `tsc --noEmit` (0 errors), `eslint src` (0 errors), `ktlint` (0 errors), `prettier --check` clean
   - `node --test src/utils/__tests__/*.test.ts` — **26/26 passed** (13 suites)
-  - `jest` + RNTL v14 — **13/13 passed** (3 suites: `database.test.ts`, `components.test.tsx`, `device.test.tsx`)
-- `:netpilot_device-diagnostics:testDebugUnitTest` (Kotlin JUnit) — **3/3 passed** (`DeviceMetricsMathTest`)
-- `:netpilot_device-diagnostics:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
+  - `jest` + RNTL v14 — **17/17 passed** (4 suites: `database.test.ts`, `components.test.tsx`, `device.test.tsx`, `cellular.test.tsx`)
+- `:netpilot_cellular-diagnostics:testDebugUnitTest` (Kotlin JUnit) — **6/6 passed** (`CellularMathTest`)
+- `:netpilot_cellular-diagnostics:lintDebug` (Android Lint) — Task succeeded (`abortOnError = false`), report flagged **10 `MissingPermission` errors** because the library module relies on host app manifest permissions & runtime `SecurityException` catches rather than explicit `checkSelfPermission` guards inside the library module (flagged for cleanup).
+- `:netpilot_device-diagnostics:testDebugUnitTest` (Stage 2) — **3/3 passed** (`DeviceMetricsMathTest`)
+- `:netpilot_device-diagnostics:lintDebug` (Stage 2) — **`No issues found.`** (0 errors, 0 warnings)
 - `:netpilot_network-intent:testDebugUnitTest` (Stage 1) — **3/3 passed** (`IntentCatalogTest`)
 - `:netpilot_network-intent:lintDebug` (Stage 1) — `0 errors, 1 warning`
 - `:app:lintDebug` (Stage 1) — `0 errors, 64 warnings`
 
-## Build Results (Stage 2)
+## Build Results (Stage 3)
 
 - `yarn prebuild` — **PASSED** (`com.superhero.netpilot` release / `com.superhero.netpilot.dev` debug, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`).
-- `./gradlew --no-daemon --console=plain -Pkotlin.compiler.execution.strategy=in-process :react-native-worklets:generateCodegenArtifactsFromSchema :netpilot_device-diagnostics:testDebugUnitTest :netpilot_device-diagnostics:lintDebug :app:assembleDebug` — **BUILD SUCCESSFUL in 4m 31s**.
+- `./gradlew --no-daemon --console=plain -Pkotlin.compiler.execution.strategy=in-process :react-native-worklets:generateCodegenArtifactsFromSchema :app:assembleDebug` — **BUILD SUCCESSFUL in 6m 9s** (519 tasks; `@netpilot/cellular-diagnostics` autolinked as TurboModule).
   - *Build note:* On a completely clean prebuild, `react-native-worklets:generateCodegenArtifactsFromSchema` had to be run ahead of `configureCMakeDebug` due to an RN `0.88` task-ordering race.
 
 ## Known Limitations
 
-- Legacy modules (`cellular-diagnostics`, `wifi-analyzer`, `lan-scanner`, `network-speed`) still use `expo-modules-core` until Stages 3–4 rewrite them as pure TurboModules.
+- Legacy modules (`wifi-analyzer`, `lan-scanner`, `network-speed`) still use `expo-modules-core` until Stage 4 rewrites them as pure TurboModules.
+- Legacy panels (`motion.tsx`, `wifi-panel.tsx`, `speed-panel.tsx`) are scheduled for unslop migration in Stages 4–5.
+- `:netpilot_cellular-diagnostics:lintDebug` reported 10 `MissingPermission` errors (host app declares permissions and module catches `SecurityException`, but explicit `checkSelfPermission` checks in the library module are not yet added).
 - Ordinary SQLite (`netpilot.db`) uses Android OS FBE rather than app-layer SQLCipher encryption (`docs/ADR/0008-sqlcipher-keystore-evaluation.md`).
 - Legacy `network_history` → `speed_test_results` one-time migration copy will be added in Stage 6 when the full `History` tab replaces legacy `speed-panel.tsx`.
-- App launch / live rendering and physical hardware validation (CPU freqs, thermal, battery current/cycle count, Camera2) were **not** executed (no Android device attached).
+- App launch / live rendering and physical hardware validation (dual-SIM RF, NR SA/NSA, neighbor cells, dial codes) were **not** executed (no Android device attached).
 
 ## Next Recommended Task
 
-Review Stage 2 — Device Information checkpoint, then proceed to **Stage 3 — Cellular** (pure Kotlin TurboModule rewrite of `cellular-diagnostics`, fixing the LTE/NR cross-tech fallback bug, `TelephonyCallback`, `ServiceState`, `CellInfoCdma`, live RF graph, and Radio & Engineering Centre UI).
+Review Stage 3 — Cellular checkpoint, then proceed to **Stage 4 — Wi-Fi & Internet** (pure TurboModule rewrites of `wifi-analyzer`, `lan-scanner`, and `network-speed`, plus unslopping `wifi-panel.tsx` and `speed-panel.tsx`).

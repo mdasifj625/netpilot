@@ -1842,6 +1842,10 @@
   dependencies:
     "@tybys/wasm-util" "^0.10.3"
 
+"@netpilot/cellular-diagnostics@link:./modules/cellular-diagnostics":
+  version "0.0.0"
+  uid ""
+
 "@netpilot/device-diagnostics@link:./modules/device-diagnostics":
   version "0.0.0"
   uid ""

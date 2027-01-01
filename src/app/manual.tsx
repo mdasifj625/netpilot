@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView, TextInput, TouchableOpacity } from "react-native";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { BookOpen, Search, X } from "lucide-react-native";
+import { EmptyState, useTheme } from "../design-system";
 import { USER_MANUAL_MARKDOWN } from "../content/userManual";
 import { MarkdownBlocks, parseMarkdown, splitIntoSections, type MarkdownBlock } from "../components/MarkdownViewer";
 
@@ -27,6 +28,7 @@ function blockMatchesQuery(block: MarkdownBlock, q: string): boolean {
 }
 
 export default function ManualScreen() {
+  const { colors, icon, layout, radius, spacing, type } = useTheme();
   const [query, setQuery] = useState("");
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -53,64 +55,110 @@ export default function ManualScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#020617" }} className="flex-1">
+    <View style={{ flex: 1, backgroundColor: colors.bgCanvas }}>
       {/* Sticky Search & Section Jump Bar */}
-      <View className="bg-slate-900 border-b border-slate-800 px-4 pt-3 pb-3" style={{ gap: 10 }}>
-        <View className="flex-row items-center bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 gap-2">
-          <Search size={15} color="#64748b" />
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderHairline,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
+          gap: spacing.sm,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: colors.bgCanvas,
+            borderWidth: 1,
+            borderColor: colors.borderHairline,
+            borderRadius: radius.control,
+            paddingHorizontal: spacing.md,
+            minHeight: layout.touchTargetMin - 4,
+            gap: spacing.sm,
+          }}
+        >
+          <Search size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search manual (e.g. bufferbloat, 5G, WoL)..."
-            placeholderTextColor="#475569"
+            placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
-            className="flex-1 text-slate-100 text-xs py-0"
+            style={[type("body"), { flex: 1, color: colors.textPrimary, paddingVertical: 0 }]}
           />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery("")} accessibilityLabel="Clear search">
-              <X size={15} color="#64748b" />
+          {query.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => setQuery("")}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={{ padding: spacing.xs }}
+            >
+              <X size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
 
-        {!normalizedQuery && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {!normalizedQuery ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs + 2 }}>
             {sections.map((section) => {
               const isActive = activeSectionId === section.id;
               return (
                 <TouchableOpacity
                   key={section.id}
                   onPress={() => handleJump(section.id)}
-                  className={`px-3 py-1.5 rounded-full border ${
-                    isActive ? "bg-sky-500/20 border-sky-500" : "bg-slate-950 border-slate-800"
-                  }`}
+                  accessibilityRole="button"
+                  style={{
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs + 2,
+                    borderRadius: radius.pill,
+                    borderWidth: 1,
+                    backgroundColor: isActive ? colors.accentSoft : colors.bgCanvas,
+                    borderColor: isActive ? colors.accentPrimary : colors.borderHairline,
+                  }}
                 >
-                  <Text className={`text-[11px] font-bold ${isActive ? "text-sky-400" : "text-slate-400"}`}>
+                  <Text style={[type("caption"), { color: isActive ? colors.accentPrimary : colors.textSecondary }]}>
                     {section.title}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
-        )}
+        ) : null}
       </View>
 
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 16 }}>
-        {/* Hero Intro Card */}
-        {!normalizedQuery && (
-          <View className="bg-slate-900 border border-slate-800 rounded-3xl p-5" style={{ gap: 10 }}>
-            <View className="flex-row items-center gap-2.5">
-              <View className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/30">
-                <BookOpen size={18} color="#0ea5e9" />
-              </View>
-              <Text className="text-[10px] font-black uppercase tracking-widest text-sky-400">
-                Complete Guide • Offline
-              </Text>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: spacing.xxxl + spacing.lg,
+          gap: spacing.lg,
+          width: "100%",
+          maxWidth: layout.screenMaxWidth,
+          alignSelf: "center",
+        }}
+      >
+        {!normalizedQuery ? (
+          <View
+            style={{
+              backgroundColor: colors.bgSurface,
+              borderWidth: 1,
+              borderColor: colors.borderHairline,
+              borderRadius: radius.card,
+              padding: spacing.lg,
+              gap: spacing.sm,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+              <BookOpen size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+              <Text style={[type("label"), { color: colors.accentPrimary }]}>Offline guide</Text>
             </View>
             <MarkdownBlocks blocks={intro} />
           </View>
-        )}
+        ) : null}
 
         {visibleSections.length > 0 ? (
           visibleSections.map((section) => (
@@ -119,23 +167,29 @@ export default function ManualScreen() {
               onLayout={(e) => {
                 sectionOffsets.current[section.id] = e.nativeEvent.layout.y;
               }}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-5"
-              style={{ gap: 12 }}
+              style={{
+                backgroundColor: colors.bgSurface,
+                borderWidth: 1,
+                borderColor: colors.borderHairline,
+                borderRadius: radius.card,
+                padding: spacing.lg,
+                gap: spacing.md,
+              }}
             >
-              <View className="border-b border-slate-800/70 pb-3">
-                <Text className="text-lg font-black text-slate-100">{section.title}</Text>
+              <View
+                style={{ borderBottomWidth: 1, borderBottomColor: colors.borderHairline, paddingBottom: spacing.sm }}
+              >
+                <Text style={[type("screenTitle"), { color: colors.textPrimary }]}>{section.title}</Text>
               </View>
               <MarkdownBlocks blocks={section.blocks} />
             </View>
           ))
         ) : (
-          <View className="bg-slate-900 border border-slate-800 rounded-3xl p-8 items-center">
-            <BookOpen size={28} color="#475569" className="mb-3" />
-            <Text className="text-slate-300 font-bold text-sm">No matching sections</Text>
-            <Text className="text-slate-500 text-xs mt-1 text-center">
-              Try another keyword like &quot;Wi-Fi&quot;, &quot;DNS&quot;, &quot;Dual-SIM&quot;, or &quot;CSV&quot;.
-            </Text>
-          </View>
+          <EmptyState
+            title="No matching sections"
+            description='Try another keyword like "Wi-Fi", "DNS", "Dual-SIM", or "CSV".'
+            iconNode={<BookOpen size={icon.empty} color={colors.textMuted} strokeWidth={icon.strokeWidth} />}
+          />
         )}
       </ScrollView>
     </View>

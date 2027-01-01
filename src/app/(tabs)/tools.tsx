@@ -1,17 +1,79 @@
 import React, { useMemo } from "react";
-import { Alert, View } from "react-native";
+import { Alert, Linking, Text, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
-import { Navigation, Radio, SlidersHorizontal, Terminal, Wrench } from "lucide-react-native";
-import { EmptyState, ScreenShell, SectionHeader, SettingsShortcutCard, useTheme } from "../../design-system";
+import { Navigation, Phone, Radio, SlidersHorizontal, Terminal, Wrench } from "lucide-react-native";
+import {
+  EmptyState,
+  ScreenShell,
+  SectionHeader,
+  SettingsShortcutCard,
+  StatusBadge,
+  useTheme,
+} from "../../design-system";
 import {
   getIntentCapabilityMatrix,
   launchRadioInfoStatus,
   launchSettingsShortcut,
 } from "../../../modules/network-intent";
 
+const DIAGNOSTIC_DIAL_CODES: { code: string; title: string; scope: string; note: string }[] = [
+  { code: "*#06#", title: "IMEI / MEID / Serial", scope: "Standard", note: "Supported on almost all Android phones." },
+  {
+    code: "*#*#4636#*#*",
+    title: "Testing / Radio info",
+    scope: "AOSP",
+    note: "Phone info, usage stats, and Wi-Fi info (blocked on some OEMs).",
+  },
+  {
+    code: "*#*#426#*#*",
+    title: "FCM diagnostics",
+    scope: "Google",
+    note: "Firebase Cloud Messaging connection & event log.",
+  },
+  {
+    code: "*#*#225#*#*",
+    title: "Calendar storage info",
+    scope: "AOSP",
+    note: "Shows calendar sync accounts and event counts.",
+  },
+  {
+    code: "*#0*#",
+    title: "Hardware test menu",
+    scope: "Samsung",
+    note: "Display, touch, sensors, and speaker checks on Samsung devices.",
+  },
+  {
+    code: "*#*#6484#*#*",
+    title: "CIT hardware test",
+    scope: "Xiaomi",
+    note: "Factory sensor and radio diagnostics on Xiaomi/Redmi/POCO.",
+  },
+  {
+    code: "*#*#3646633#*#*",
+    title: "EngineerMode",
+    scope: "MediaTek",
+    note: "Modem/RF band diagnostics on select MediaTek builds.",
+  },
+  {
+    code: "*#*#2846579#*#*",
+    title: "ProjectMenu",
+    scope: "Huawei",
+    note: "Background settings and network info on Huawei/Honor.",
+  },
+];
+
 export default function ToolsScreen() {
-  const { colors, icon, spacing } = useTheme();
+  const { colors, icon, layout, radius, spacing, type } = useTheme();
   const matrix = useMemo(() => getIntentCapabilityMatrix(), []);
+
+  const handleOpenDialCode = async (code: string) => {
+    const url = `tel:${encodeURIComponent(code)}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Dialer unavailable", `Could not prefill ${code}. Enter it manually in the Phone app if supported.`);
+    }
+  };
 
   const handleShortcut = (id: string, fallbackNote: string) => {
     const status = launchSettingsShortcut(id);
@@ -76,6 +138,55 @@ export default function ToolsScreen() {
           leadingIcon={<Radio size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
           onPress={handleBestEffortTestingMenu}
         />
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Diagnostic dial codes" meta="Dialer prefill only · OEM-dependent" />
+        <View
+          style={{
+            backgroundColor: colors.bgSurface,
+            borderWidth: 1,
+            borderColor: colors.borderHairline,
+            borderRadius: radius.card,
+            overflow: "hidden",
+          }}
+        >
+          {DIAGNOSTIC_DIAL_CODES.map((entry, idx) => (
+            <TouchableOpacity
+              key={entry.code}
+              onPress={() => handleOpenDialCode(entry.code)}
+              accessibilityRole="button"
+              accessibilityLabel={`Prefill ${entry.title} code ${entry.code}`}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: spacing.sm,
+                minHeight: layout.touchTargetMin + 8,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm + 2,
+                borderBottomWidth: idx < DIAGNOSTIC_DIAL_CODES.length - 1 ? 1 : 0,
+                borderBottomColor: colors.borderHairline,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" }}>
+                  <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                    {entry.title}
+                  </Text>
+                  <StatusBadge label={entry.scope} tone="neutral" />
+                </View>
+                <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={2}>
+                  {entry.note}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                <Text style={[type("captionMono"), { color: colors.accentPrimary }]}>{entry.code}</Text>
+                <Phone size={icon.inline - 2} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
       <View style={{ gap: spacing.md }}>

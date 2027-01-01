@@ -33,13 +33,19 @@ All local native modules under `modules/*` are authored as **pure React Native K
 - **Disclaimers:** Does not promise real-time CPU%; battery capacity estimates are never presented as factory-verified; no voltage-only degradation claims.
 - **Tests:** `DeviceMetricsMathTest` (Kotlin JUnit).
 
+### 3. `modules/cellular-diagnostics` (`@netpilot/cellular-diagnostics` — Stage 3)
+- **TurboModule name:** `NetPilotCellularDiagnostics`
+- **Package:** `com.superhero.netpilot.cellular`
+- **Android APIs:** `TelephonyManager`, `SubscriptionManager`, `ConnectivityManager`, `TrafficStats`, `TelephonyCallback` (API 31+) with `PhoneStateListener` fallback (API 26–30).
+- **Key fixes & features:** Pure `CellularMath` helper (zero-framework JUnit-tested), fixes LTE↔NR cross-tech `SignalStrength` fallback contamination, fixes `n78`/`n77` band overlap, separates NR `SS-*` / `CSI-*` metrics, adds LTE `CQI`/`timingAdvance`/`bandwidthKhz`, `CellInfoCdma`, `cellTimestampMs`/`isStale`, and lifecycle-safe listener unregister on `stopSignalListener()` / `invalidate()`.
+- **Tests:** `CellularMathTest` (Kotlin JUnit — 6/6 passing).
+
 ---
 
 ## Legacy Expo Modules (Scheduled for TurboModule Rewrite)
 
 | Module | Current Bridge | Rewrite Stage |
 | :--- | :--- | :--- |
-| `modules/cellular-diagnostics` | `expo-modules-core` | Stage 3 |
 | `modules/wifi-analyzer` | `expo-modules-core` | Stage 4 |
 | `modules/lan-scanner` | `expo-modules-core` | Stage 4 |
 | `modules/network-speed` | `expo-modules-core` | Stage 4 |

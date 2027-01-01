@@ -5,41 +5,41 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.os.Build
+import org.json.JSONObject
 
 object NetworkDetailsMapper {
-    fun getNetworkDetailsMap(context: Context): Map<String, Any?> {
+    fun getNetworkDetailsJson(context: Context): String {
+        val obj = JSONObject()
         val totalRx = TrafficStats.getTotalRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
         val totalTx = TrafficStats.getTotalTxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
         val mobileRx = TrafficStats.getMobileRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
         val mobileTx = TrafficStats.getMobileTxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
 
-        val result =
-            mutableMapOf<String, Any?>(
-                "ipAddress" to null,
-                "gateway" to null,
-                "dns" to null,
-                "vpnActive" to false,
-                "subnetPrefix" to null,
-                "ipv6Address" to null,
-                "interfaceName" to null,
-                "activeTransport" to "none",
-                "isMetered" to false,
-                "supportedAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown"),
-                "rxBytes" to totalRx?.toDouble(),
-                "txBytes" to totalTx?.toDouble(),
-                "mobileRxBytes" to mobileRx?.toDouble(),
-                "mobileTxBytes" to mobileTx?.toDouble(),
-            )
+        obj.put("ipAddress", JSONObject.NULL)
+        obj.put("gateway", JSONObject.NULL)
+        obj.put("dns", JSONObject.NULL)
+        obj.put("vpnActive", false)
+        obj.put("subnetPrefix", JSONObject.NULL)
+        obj.put("ipv6Address", JSONObject.NULL)
+        obj.put("interfaceName", JSONObject.NULL)
+        obj.put("activeTransport", "none")
+        obj.put("isMetered", false)
+        obj.put("supportedAbi", Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown")
+        obj.put("rxBytes", totalRx?.toDouble() ?: JSONObject.NULL)
+        obj.put("txBytes", totalTx?.toDouble() ?: JSONObject.NULL)
+        obj.put("mobileRxBytes", mobileRx?.toDouble() ?: JSONObject.NULL)
+        obj.put("mobileTxBytes", mobileTx?.toDouble() ?: JSONObject.NULL)
+
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNetwork = cm.activeNetwork
             if (activeNetwork != null) {
                 val caps = cm.getNetworkCapabilities(activeNetwork)
                 val isVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false
-                result["vpnActive"] = isVpn
-                result["isMetered"] = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)?.not() ?: false
+                obj.put("vpnActive", isVpn)
+                obj.put("isMetered", caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)?.not() ?: false)
 
-                result["activeTransport"] =
+                val transport =
                     when {
                         caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
                         caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
@@ -47,6 +47,7 @@ object NetworkDetailsMapper {
                         isVpn -> "vpn"
                         else -> "other"
                     }
+                obj.put("activeTransport", transport)
 
                 val linkProperties = cm.getLinkProperties(activeNetwork)
                 if (linkProperties != null) {
@@ -55,39 +56,39 @@ object NetworkDetailsMapper {
                             val host = it.address.hostAddress
                             host != null && !host.contains(":")
                         }
-                    result["ipAddress"] = ipv4?.address?.hostAddress
-                    result["subnetPrefix"] = ipv4?.prefixLength
+                    obj.put("ipAddress", ipv4?.address?.hostAddress ?: JSONObject.NULL)
+                    obj.put("subnetPrefix", ipv4?.prefixLength ?: JSONObject.NULL)
 
                     val ipv6 =
                         linkProperties.linkAddresses.firstOrNull {
                             val host = it.address.hostAddress
                             host != null && host.contains(":")
                         }
-                    result["ipv6Address"] =
+                    val ipv6Clean =
                         ipv6
                             ?.address
                             ?.hostAddress
                             ?.split("%")
-                            ?.get(0)
+                            ?.firstOrNull()
+                    obj.put("ipv6Address", ipv6Clean ?: JSONObject.NULL)
+                    obj.put("interfaceName", linkProperties.interfaceName ?: JSONObject.NULL)
 
-                    result["interfaceName"] = linkProperties.interfaceName
-
-                    val dnsList =
-                        linkProperties.dnsServers
-                            .mapNotNull { it.hostAddress }
-                    result["dns"] = if (dnsList.isNotEmpty()) dnsList.joinToString(", ") else null
+                    val dnsList = linkProperties.dnsServers.mapNotNull { it.hostAddress }
+                    obj.put("dns", if (dnsList.isNotEmpty()) dnsList.joinToString(", ") else JSONObject.NULL)
 
                     val gateway =
                         linkProperties.routes
                             .firstOrNull { it.isDefaultRoute && it.gateway != null }
                             ?.gateway
                             ?.hostAddress
-                    result["gateway"] = gateway
+                    obj.put("gateway", gateway ?: JSONObject.NULL)
                 }
             }
-        } catch (_: Exception) {
-            // Preserve defaults
+        } catch (e: SecurityException) {
+            obj.put("error", "permission_denied: ${e.message ?: "SecurityException"}")
+        } catch (e: Exception) {
+            obj.put("error", e.message ?: e.javaClass.simpleName)
         }
-        return result
+        return obj.toString()
     }
 }

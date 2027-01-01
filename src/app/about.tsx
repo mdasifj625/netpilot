@@ -1,29 +1,23 @@
 import React from "react";
-import { View, Text, ScrollView, TouchableOpacity, Linking } from "react-native";
-import { Link } from "expo-router";
+import { Linking, Text, View } from "react-native";
+import { router } from "expo-router";
 import * as Device from "expo-device";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import { BookOpen, ExternalLink, Gauge, Lock, Navigation, Radio, Settings, Wifi, Wrench } from "lucide-react-native";
 import {
-  Shield,
-  Zap,
-  BookOpen,
-  ChevronRight,
-  Cpu,
-  Radio,
-  Wifi,
-  Gauge,
-  Lock,
-  Navigation,
-  ExternalLink,
-  Settings,
-  Wrench,
-} from "lucide-react-native";
+  DeviceInfoCard,
+  ScreenShell,
+  SectionHeader,
+  SettingsShortcutCard,
+  StatusBadge,
+  useTheme,
+} from "../design-system";
 import pkg from "../../package.json";
 
 const REPO_URL = "https://github.com/mdasifj625/netpilot";
 const ISSUES_URL = `${REPO_URL}/issues`;
 
 export default function AboutScreen() {
+  const { colors, icon, radius, spacing, type } = useTheme();
   const expoVersion = pkg.dependencies.expo.replace(/^[^\d]*/, "");
   const rnVersion = pkg.dependencies["react-native"].replace(/^[^\d]*/, "");
 
@@ -32,188 +26,170 @@ export default function AboutScreen() {
     Linking.openURL(url).catch(() => {});
   };
 
+  const capabilities = [
+    { Icon: Radio, title: "Dual-SIM 5G/LTE", sub: "SA/NSA, bands & neighbors" },
+    { Icon: Wifi, title: "Wi-Fi & LAN", sub: "Spectrum, ports & WoL" },
+    { Icon: Gauge, title: "Speed & bloat", sub: "Multi-stream OkHttp" },
+    { Icon: Lock, title: "Local only", sub: "Zero ads or trackers" },
+  ];
+
   return (
-    <View style={{ flex: 1, backgroundColor: "#020617" }} className="flex-1">
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}>
-        {/* Hero Header */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-6 items-center relative overflow-hidden">
-          <View className="absolute -top-12 w-56 h-56 opacity-25">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <RadialGradient id="aboutGlow" cx="50%" cy="50%" rx="50%" ry="50%">
-                  <Stop offset="0%" stopColor="#0ea5e9" stopOpacity="1" />
-                  <Stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Circle cx="50%" cy="50%" r="50%" fill="url(#aboutGlow)" />
-            </Svg>
-          </View>
-
-          <View className="w-20 h-20 bg-slate-950 rounded-3xl border border-sky-500/30 items-center justify-center mb-4">
-            <Zap size={38} color="#0ea5e9" />
-          </View>
-          <View className="flex-row items-center gap-2">
-            <Text className="text-2xl font-black text-slate-50 tracking-tight">NetPilot</Text>
-            <View className="bg-sky-500/15 border border-sky-500/30 px-2.5 py-0.5 rounded-full">
-              <Text className="text-sky-400 font-mono text-[10px] font-black">v{pkg.version}</Text>
-            </View>
-          </View>
-          <Text className="text-slate-400 text-xs text-center mt-1.5 leading-relaxed max-w-[270px]">
-            On-device Android network diagnostics & GPS speedometer powered by native Kotlin modules.
-          </Text>
+    <ScreenShell>
+      {/* Flat matte brand summary */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          padding: spacing.lg,
+          gap: spacing.sm,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+          <Text style={[type("screenTitle"), { color: colors.textPrimary }]}>NetPilot</Text>
+          <StatusBadge label={`v${pkg.version}`} tone="accent" />
         </View>
+        <Text style={[type("body"), { color: colors.textSecondary }]}>
+          On-device Android device and network diagnostics suite powered by pure Kotlin TurboModules.
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs + 2, marginTop: spacing.xs }}>
+          <StatusBadge label="Open source · MIT" tone="neutral" />
+          <StatusBadge label="Offline first" tone="success" />
+        </View>
+      </View>
 
-        {/* Core Capabilities Grid */}
-        <View className="flex-row flex-wrap gap-2.5">
-          {[
-            { Icon: Radio, color: "#0ea5e9", title: "Dual-SIM 5G/LTE", sub: "SA/NSA, bands & neighbors" },
-            { Icon: Wifi, color: "#2dd4bf", title: "Wi-Fi 4–7 & LAN", sub: "Spectrum, ports & WoL" },
-            { Icon: Gauge, color: "#ec4899", title: "Speed & Bloat", sub: "Multi-stream OkHttp" },
-            { Icon: Lock, color: "#10b981", title: "Private by Default", sub: "Zero ads or trackers" },
-          ].map(({ Icon, color, title, sub }) => (
+      {/* Symmetric 2x2 capability grid */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          overflow: "hidden",
+        }}
+      >
+        <View style={{ flexDirection: "row" }}>
+          {capabilities.slice(0, 2).map(({ Icon, title, sub }, idx) => (
             <View
               key={title}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5"
-              style={{ width: "48.3%", flexGrow: 1 }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: spacing.md,
+                gap: 4,
+                borderRightWidth: idx === 0 ? 1 : 0,
+                borderBottomWidth: 1,
+                borderColor: colors.borderHairline,
+              }}
             >
-              <Icon size={17} color={color} />
-              <Text className="text-slate-100 font-bold text-xs mt-2">{title}</Text>
-              <Text className="text-slate-500 text-[10px] mt-0.5">{sub}</Text>
+              <Icon size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+              <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                {title}
+              </Text>
+              <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                {sub}
+              </Text>
             </View>
           ))}
         </View>
-
-        <View className="bg-slate-900 border border-amber-500/25 rounded-2xl p-3.5 flex-row items-center gap-3">
-          <View className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30">
-            <Navigation size={16} color="#fbbf24" />
-          </View>
-          <View className="flex-1">
-            <Text className="text-slate-100 font-bold text-xs">GPS Speedometer & Trip Logger</Text>
-            <Text className="text-slate-500 text-[10px] mt-0.5">
-              Run, Cycle, Bike, Car & Train modes with HUD mirror, screen-off recording & GPX/CSV export.
-            </Text>
-          </View>
-        </View>
-
-        {/* Quick Navigation */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden">
-          <Link href="/manual" asChild>
-            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
-              <View className="flex-row items-center gap-3">
-                <View className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/25">
-                  <BookOpen size={16} color="#0ea5e9" />
-                </View>
-                <View>
-                  <Text className="text-slate-100 font-bold text-xs">User Manual</Text>
-                  <Text className="text-slate-500 text-[10px]">Offline guide to every feature & band</Text>
-                </View>
-              </View>
-              <ChevronRight size={16} color="#38bdf8" />
-            </TouchableOpacity>
-          </Link>
-
-          <Link href="/tools" asChild>
-            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
-              <View className="flex-row items-center gap-3">
-                <View className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/25">
-                  <Wrench size={16} color="#818cf8" />
-                </View>
-                <View>
-                  <Text className="text-slate-100 font-bold text-xs">Network Tools</Text>
-                  <Text className="text-slate-500 text-[10px]">Ping/Loss, DNS benchmark & Traceroute</Text>
-                </View>
-              </View>
-              <ChevronRight size={16} color="#64748b" />
-            </TouchableOpacity>
-          </Link>
-
-          <Link href="/settings" asChild>
-            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between active:bg-slate-800">
-              <View className="flex-row items-center gap-3">
-                <View className="p-2 rounded-xl bg-slate-800 border border-slate-700">
-                  <Settings size={16} color="#94a3b8" />
-                </View>
-                <View>
-                  <Text className="text-slate-100 font-bold text-xs">Settings</Text>
-                  <Text className="text-slate-500 text-[10px]">Ping target, privacy, custom servers & export</Text>
-                </View>
-              </View>
-              <ChevronRight size={16} color="#64748b" />
-            </TouchableOpacity>
-          </Link>
-        </View>
-
-        {/* Runtime & Stack */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 10 }}>
-          <View className="flex-row items-center gap-2">
-            <Cpu size={15} color="#a78bfa" />
-            <Text className="text-slate-100 font-bold text-sm">Runtime & Stack</Text>
-          </View>
-          <View className="flex-row flex-wrap border-t border-slate-800/70 pt-3" style={{ rowGap: 10 }}>
-            <View className="w-1/2 pr-2">
-              <Text className="text-[9px] font-bold uppercase text-slate-500">Expo SDK</Text>
-              <Text className="text-xs font-mono font-bold text-slate-200 mt-0.5">{expoVersion}</Text>
-            </View>
-            <View className="w-1/2 pl-2">
-              <Text className="text-[9px] font-bold uppercase text-slate-500">React Native</Text>
-              <Text className="text-xs font-mono font-bold text-slate-200 mt-0.5">{rnVersion}</Text>
-            </View>
-            <View className="w-1/2 pr-2">
-              <Text className="text-[9px] font-bold uppercase text-slate-500">Android API</Text>
-              <Text className="text-xs font-mono font-bold text-slate-200 mt-0.5">
-                {Device.platformApiLevel ? `API ${Device.platformApiLevel}` : "Web Preview"}
+        <View style={{ flexDirection: "row" }}>
+          {capabilities.slice(2, 4).map(({ Icon, title, sub }, idx) => (
+            <View
+              key={title}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: spacing.md,
+                gap: 4,
+                borderRightWidth: idx === 0 ? 1 : 0,
+                borderColor: colors.borderHairline,
+              }}
+            >
+              <Icon size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+              <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                {title}
+              </Text>
+              <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                {sub}
               </Text>
             </View>
-            <View className="w-1/2 pl-2">
-              <Text className="text-[9px] font-bold uppercase text-slate-500">Local Storage</Text>
-              <Text className="text-xs font-mono font-bold text-slate-200 mt-0.5">SQLite + MMKV</Text>
-            </View>
-          </View>
+          ))}
         </View>
+      </View>
 
-        {/* Privacy & Security */}
-        <View className="bg-slate-900 border border-slate-800 rounded-3xl p-4" style={{ gap: 8 }}>
-          <View className="flex-row items-center gap-2">
-            <Shield size={15} color="#10b981" />
-            <Text className="text-slate-100 font-bold text-sm">Privacy & Security</Text>
-          </View>
-          <Text className="text-slate-400 text-xs leading-5">
-            No ads, no analytics SDKs, no background tracking, HTTPS enforced, and Android backups disabled. External
-            traffic happens only for active tests:
-          </Text>
-          <View style={{ gap: 4 }} className="pt-1">
-            <Text className="text-slate-400 text-[11px]">
-              • Dashboard ping → your configured host (default 1.1.1.1)
-            </Text>
-            <Text className="text-slate-400 text-[11px]">• Speed Test → Cloudflare Edge (or custom HTTPS URLs)</Text>
-            <Text className="text-slate-400 text-[11px]">
-              • Optional ISP lookup (off by default) → ipify & ipwho.is
-            </Text>
-          </View>
-        </View>
+      <SettingsShortcutCard
+        title="GPS Speedometer & Trip Logger"
+        description="Run, Cycle, Bike, Car & Train modes with HUD mirror and GPX/CSV export."
+        leadingIcon={<Navigation size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+        onPress={() => router.push("/motion")}
+      />
 
-        {/* Open Source Links */}
-        <View className="flex-row gap-2.5">
-          <TouchableOpacity
-            onPress={() => openUrl(REPO_URL)}
-            className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-2xl py-3 flex-row items-center justify-center gap-1.5"
-          >
-            <ExternalLink size={13} color="#38bdf8" />
-            <Text className="text-slate-200 font-bold text-xs">GitHub</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => openUrl(ISSUES_URL)}
-            className="flex-1 bg-slate-900 border border-slate-800 active:bg-slate-800 rounded-2xl py-3 flex-row items-center justify-center gap-1.5"
-          >
-            <ExternalLink size={13} color="#a78bfa" />
-            <Text className="text-slate-200 font-bold text-xs">Report Issue</Text>
-          </TouchableOpacity>
-        </View>
+      <DeviceInfoCard
+        title="Runtime & stack"
+        sourceNote="Bundled"
+        rows={[
+          { label: "Expo SDK", value: expoVersion, mono: true },
+          { label: "React Native", value: rnVersion, mono: true },
+          {
+            label: "Android API",
+            value: Device.platformApiLevel ? `API ${Device.platformApiLevel}` : null,
+            unavailableReason: "Web preview",
+            mono: true,
+          },
+          { label: "Local storage", value: "SQLite (netpilot.db) + MMKV", mono: true },
+        ]}
+      />
 
-        <Text className="text-center text-[10px] text-slate-600 font-semibold mt-1">
-          Open-Source • MIT License • Made with Expo & Kotlin
-        </Text>
-      </ScrollView>
-    </View>
+      <DeviceInfoCard
+        title="Privacy & external traffic"
+        sourceNote="Policy"
+        rows={[
+          { label: "Ads & analytics", value: "None" },
+          { label: "Cloud backups", value: "Disabled" },
+          { label: "Dashboard ping", value: "Configured host (default 1.1.1.1)" },
+          { label: "Speed test", value: "Cloudflare Edge (or custom HTTPS)" },
+          { label: "ISP lookup", value: "Off by default (ipify / ipwho.is)" },
+        ]}
+      />
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Navigation" />
+        <SettingsShortcutCard
+          title="User manual"
+          description="Offline guide to every feature and cellular band."
+          leadingIcon={<BookOpen size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={() => router.push("/manual")}
+        />
+        <SettingsShortcutCard
+          title="Radio & engineering tools"
+          description="Validated Android settings shortcuts and utilities."
+          leadingIcon={<Wrench size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={() => router.push("/tools")}
+        />
+        <SettingsShortcutCard
+          title="Settings"
+          description="Appearance, polling interval, custom servers & export."
+          leadingIcon={<Settings size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={() => router.push("/settings")}
+        />
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Source code" />
+        <SettingsShortcutCard
+          title="GitHub repository"
+          description="github.com/mdasifj625/netpilot"
+          leadingIcon={<ExternalLink size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={() => openUrl(REPO_URL)}
+        />
+        <SettingsShortcutCard
+          title="Report an issue"
+          description="Submit bugs or hardware compatibility notes."
+          leadingIcon={<ExternalLink size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={() => openUrl(ISSUES_URL)}
+        />
+      </View>
+    </ScreenShell>
   );
 }
