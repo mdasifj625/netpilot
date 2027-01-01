@@ -16,11 +16,11 @@ import {
   Activity,
 } from "lucide-react-native";
 import Svg, { Circle, Defs, Pattern, RadialGradient, Rect, Stop } from "react-native-svg";
-import { Speedometer } from "../../features/speed/components/Speedometer";
-import { Sparkline, RadarChart, SpeedHistoryChart } from "../../features/speed/components/Charts";
-import { useSpeedViewModel, type HistoryFilter } from "../../features/speed/useSpeedViewModel";
-import { useAppStore } from "../../store/useAppStore";
-import { evaluateBufferbloatGrade, evaluateSpeedRating, getTargetMax } from "../../utils/networkMath";
+import { Speedometer } from "../features/speed/components/Speedometer";
+import { Sparkline, RadarChart, SpeedHistoryChart } from "../features/speed/components/Charts";
+import { useSpeedViewModel, type HistoryFilter } from "../features/speed/useSpeedViewModel";
+import { useAppStore } from "../store/useAppStore";
+import { evaluateBufferbloatGrade, evaluateSpeedRating, getTargetMax } from "../utils/networkMath";
 
 export default function SpeedScreen() {
   const {

@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.DIAL" />
+      <data android:scheme="tel" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.NETWORK_OPERATOR_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.WIFI_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.panel.action.INTERNET_CONNECTIVITY" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.LOCATION_SOURCE_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.APPLICATION_DEVELOPMENT_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.USAGE_ACCESS_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS" />
+    </intent>
+  </queries>
+</manifest>

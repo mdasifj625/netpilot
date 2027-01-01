@@ -3,10 +3,10 @@
     "scheme": "netpilot",
     "name": "NetPilot",
     "slug": "netpilot",
-    "version": "1.5.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.superhero.netpilot",
       "adaptiveIcon": {
@@ -40,7 +40,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "NetPilot uses precise location to read Wi-Fi bands, cellular tower metrics, and power the GPS speedometer.",
+          "locationWhenInUsePermission": "NetPilot uses precise location to read Wi-Fi bands, cellular tower metrics, and power the optional GPS speedometer.",
           "locationAlwaysAndWhenInUsePermission": "NetPilot uses background location only while you actively record a GPS trip with the screen off.",
           "locationAlwaysPermission": "NetPilot uses background location only while you actively record a GPS trip with the screen off.",
           "isIosBackgroundLocationEnabled": true,
@@ -48,9 +48,9 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
+      "expo-font",
       "./plugins/withAndroidSecurity",
       "./plugins/withAndroidSigning",
-      "./plugins/withAndroidDisableLint",
       "./plugins/withAbiSplits",
       [
         "expo-build-properties",
@@ -59,7 +59,7 @@
             "compileSdkVersion": 37,
             "targetSdkVersion": 37,
             "buildToolsVersion": "37.0.0",
-            "minSdkVersion": 24,
+            "minSdkVersion": 26,
             "enableProguardInRelease": true,
             "enableShrinkResourcesInRelease": true
           }

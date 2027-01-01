@@ -23,9 +23,9 @@ import {
   ShieldAlert,
   Power,
 } from "lucide-react-native";
-import { isRandomizedMac, resolveMacVendor } from "../../utils/macVendors";
-import { parseWifiSecurity } from "../../utils/networkMath";
-import { useWifiViewModel } from "../../features/wifi/useWifiViewModel";
+import { isRandomizedMac, resolveMacVendor } from "../utils/macVendors";
+import { parseWifiSecurity } from "../utils/networkMath";
+import { useWifiViewModel } from "../features/wifi/useWifiViewModel";
 
 const PORT_NAMES: Record<number, string> = {
   21: "FTP",

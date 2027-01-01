@@ -80,49 +80,34 @@ export function addScanFinishedListener(listener: (event: { devicesCount: number
   return LanScanner ? LanScanner.addListener("onScanFinished", listener) : { remove: () => {} };
 }
 
+export const isNativeLanSupported = LanScanner !== null;
+
 export function scanDevicePorts(ip: string, customPorts?: number[] | null): Promise<number[]> {
   if (LanScanner) {
     return LanScanner.scanDevicePorts(ip, customPorts ?? null);
   }
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve(ip.endsWith(".1") ? [80, 443] : []);
-    }, 300);
-  });
+  return Promise.reject(new Error("Native LAN scanner is unavailable on this platform."));
 }
 
 export function pingHost(host: string, count = 4): Promise<PingHostResult> {
   if (LanScanner) {
     return LanScanner.pingHost(host, count);
   }
-  return Promise.resolve({
-    host,
-    transmitted: count,
-    received: count,
-    lossPercent: 0,
-    minMs: 12.1,
-    avgMs: 15.4,
-    maxMs: 19.2,
-    jitterMs: 2.3,
-    samples: [12.1, 16.0, 14.3, 19.2].slice(0, count),
-  });
+  return Promise.reject(new Error("Native ping diagnostics are unavailable on this platform."));
 }
 
 export function benchmarkDns(domain: string, servers: string[]): Promise<DnsBenchmarkResult[]> {
   if (LanScanner) {
     return LanScanner.benchmarkDns(domain, servers);
   }
-  return Promise.resolve(servers.map((server, idx) => ({ server, latencyMs: 12 + idx * 7, ok: true })));
+  return Promise.reject(new Error("Native DNS benchmarking is unavailable on this platform."));
 }
 
 export function runTraceroute(host: string, maxHops = 15): Promise<TracerouteHop[]> {
   if (LanScanner) {
     return LanScanner.runTraceroute(host, maxHops);
   }
-  return Promise.resolve([
-    { ttl: 1, ip: "192.168.1.1", hostname: "router.local", rttMs: 2.1, reached: false },
-    { ttl: 2, ip: "1.1.1.1", hostname: "one.one.one.one", rttMs: 14.5, reached: true },
-  ]);
+  return Promise.reject(new Error("Native traceroute is unavailable on this platform."));
 }
 
 export function sendWakeOnLan(macAddress: string): boolean {

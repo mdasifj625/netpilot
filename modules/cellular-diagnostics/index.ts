@@ -62,60 +62,25 @@ export interface NetworkDetailsData {
   mobileTxBytes?: number | null;
 }
 
+export const isNativeCellularSupported = CellularDiagnostics !== null;
+
 export function getCellularDetails(): CellularDiagnosticsData[] {
   if (CellularDiagnostics) {
     return CellularDiagnostics.getCellularDetails();
   }
-  return [
-    {
-      carrier: "Mock Carrier (Web)",
-      networkType: "5G SA (Web)",
-      radioTech: "NR",
-      rsrp: -78,
-      rsrq: -12,
-      rssi: null,
-      sinr: 15,
-      band: 78,
-      pci: 312,
-      tac: 4636,
-      cid: 1234567890,
-      cgi: "405-840-4636-1234567890",
-      isRegistered: true,
-      simId: 0,
-      isDefaultDataSim: true,
-      isNrNsa: false,
-    },
-  ];
+  return [];
 }
 
 export function getNeighborCells(): NeighborCellData[] {
   if (CellularDiagnostics) {
     return CellularDiagnostics.getNeighborCells();
   }
-  return [
-    { radioTech: "NR", pci: 214, band: 78, rsrp: -92, rsrq: -13, earfcn: 632000 },
-    { radioTech: "LTE", pci: 88, band: 40, rsrp: -98, rsrq: -15, earfcn: 39150 },
-  ];
+  return [];
 }
 
 export function getNetworkDetails(): NetworkDetailsData | null {
   if (CellularDiagnostics) {
     return CellularDiagnostics.getNetworkDetails();
   }
-  return {
-    ipAddress: "192.168.1.52",
-    gateway: "192.168.1.1",
-    dns: "1.1.1.1, 8.8.8.8",
-    vpnActive: false,
-    subnetPrefix: 24,
-    ipv6Address: "fe80::1",
-    interfaceName: "wlan0",
-    activeTransport: "wifi",
-    isMetered: false,
-    supportedAbi: "web",
-    rxBytes: 125_000_000,
-    txBytes: 34_000_000,
-    mobileRxBytes: 0,
-    mobileTxBytes: 0,
-  };
+  return null;
 }

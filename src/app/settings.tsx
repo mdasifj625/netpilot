@@ -18,10 +18,17 @@ import {
   Lock,
   Navigation,
 } from "lucide-react-native";
-import { useAppStore, type MotionMode, type SpeedUnit } from "../store/useAppStore";
+import { useAppStore, type MotionMode, type SpeedUnit, type ThemePreference } from "../store/useAppStore";
 import { clearSpeedTestHistory, fetchSpeedTestHistory, historyToCsv } from "../database/speedHistoryRepo";
 import { clearMotionTrips, fetchMotionTrips, tripsToCsv } from "../database/motionTripsRepo";
 import pkg from "../../package.json";
+
+const THEME_OPTIONS: { label: string; value: ThemePreference }[] = [
+  { label: "Dark", value: "dark" },
+  { label: "AMOLED", value: "amoled" },
+  { label: "Light", value: "light" },
+  { label: "System", value: "system" },
+];
 
 const POLL_OPTIONS = [
   { label: "2s", value: 2000 },
@@ -202,6 +209,27 @@ export default function SettingsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#020617" }} className="flex-1">
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}>
+        {/* Appearance */}
+        <View className="bg-slate-900 border border-slate-800 rounded-2xl p-4" style={{ gap: 10 }}>
+          <Text className="text-slate-100 font-bold text-sm">Appearance</Text>
+          <View className="flex-row bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+            {THEME_OPTIONS.map((opt) => {
+              const active = settings.themePreference === opt.value;
+              return (
+                <TouchableOpacity
+                  key={opt.value}
+                  onPress={() => updateSettings({ themePreference: opt.value })}
+                  className={`flex-1 py-2 rounded-lg items-center ${active ? "bg-sky-500" : "bg-transparent"}`}
+                >
+                  <Text className={`text-[11px] font-bold ${active ? "text-white" : "text-slate-400"}`}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Live Config Summary Strip */}
         <View className="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-3 flex-row justify-between items-center">
           <View className="flex-1 items-center">
@@ -587,6 +615,20 @@ export default function SettingsScreen() {
 
         {/* Quick Links */}
         <View className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden">
+          <Link href="/privacy" asChild>
+            <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
+              <View className="flex-row items-center gap-3">
+                <View className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25">
+                  <Shield size={15} color="#22C55E" />
+                </View>
+                <View>
+                  <Text className="text-slate-100 font-bold text-xs">Privacy centre</Text>
+                  <Text className="text-slate-500 text-[10px]">Retention, integrity check, encryption status</Text>
+                </View>
+              </View>
+              <ChevronRight size={16} color="#64748b" />
+            </TouchableOpacity>
+          </Link>
           <Link href="/tools" asChild>
             <TouchableOpacity className="px-4 py-3.5 flex-row items-center justify-between border-b border-slate-800/70 active:bg-slate-800">
               <View className="flex-row items-center gap-3">

@@ -31,10 +31,10 @@ import {
 } from "lucide-react-native";
 import Svg, { Defs, Line, LinearGradient, Pattern, RadialGradient, Rect, Stop } from "react-native-svg";
 
-import { MotionGauge } from "../../features/motion/components/MotionGauge";
-import { Sparkline } from "../../features/speed/components/Charts";
-import { useMotionViewModel } from "../../features/motion/useMotionViewModel";
-import { type MotionTripFilter } from "../../database/motionTripsRepo";
+import { MotionGauge } from "../features/motion/components/MotionGauge";
+import { Sparkline } from "../features/speed/components/Charts";
+import { useMotionViewModel } from "../features/motion/useMotionViewModel";
+import { type MotionTripFilter } from "../database/motionTripsRepo";
 import {
   MOTION_MODE_LIST,
   convertSpeed,
@@ -49,7 +49,7 @@ import {
   getSpeedUnitLabel,
   valueToTicksRatio,
   type MotionMode,
-} from "../../utils/motionMath";
+} from "../utils/motionMath";
 
 function ModeIcon({ mode, size, color }: { mode: MotionMode; size: number; color: string }) {
   if (mode === "run") return <Footprints size={size} color={color} />;
