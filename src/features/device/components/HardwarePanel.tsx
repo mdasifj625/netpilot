@@ -26,78 +26,83 @@ function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: R
   const usedStr = usage ? formatStorageGb(usage.usedBytes, decimals) : null;
 
   const pct = usage?.usedPercent ?? 0;
-  const tone = !usage ? "neutral" : pct >= 92 ? "danger" : pct >= 80 ? "warning" : "neutral";
   const barColor = pct >= 92 ? colors.statusDanger : pct >= 80 ? colors.statusWarning : colors.accentPrimary;
+  const pctColor = pct >= 92 ? colors.statusDanger : pct >= 80 ? colors.statusWarning : colors.textSecondary;
 
   return (
     <View
       accessible
       accessibilityLabel={`${label}, ${freeStr ?? "unavailable"} free${totalStr ? ` of ${totalStr}` : ""}${usedStr ? `, ${usedStr} used (${pct}%)` : ""}`}
       style={{
+        flex: 1,
         backgroundColor: colors.bgSurface,
         borderWidth: 1,
         borderColor: colors.borderHairline,
         borderRadius: radius.card,
-        padding: spacing.lg,
-        gap: spacing.sm,
+        padding: spacing.md,
+        gap: spacing.xs,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-        <Text style={[type("sectionTitle"), { color: colors.textPrimary, flexShrink: 1 }]}>{label}</Text>
-        {usage ? (
-          <StatusBadge label={`${pct}% used`} tone={tone} />
-        ) : (
-          <StatusBadge label="Unavailable" tone="neutral" />
-        )}
+      <Text style={[type("label"), { color: colors.textSecondary }]} numberOfLines={1}>
+        {label}
+      </Text>
+
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+        <Text
+          style={[type("metricCard"), { color: freeStr ? colors.textPrimary : colors.textMuted }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {freeStr ?? "—"}
+        </Text>
+        {freeStr ? <Text style={[type("caption"), { color: colors.textMuted }]}>free</Text> : null}
       </View>
+
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: 2 }}>
+        <View
+          style={{
+            flex: 1,
+            height: 4,
+            borderRadius: radius.bar,
+            backgroundColor: colors.bgElevated,
+            overflow: "hidden",
+          }}
+        >
+          {usage ? (
+            <View
+              style={{
+                height: "100%",
+                width: `${pct}%`,
+                borderRadius: radius.bar,
+                backgroundColor: barColor,
+              }}
+            />
+          ) : null}
+        </View>
+        <Text style={[type("captionMono"), { color: pctColor, fontWeight: "600" }]}>{usage ? `${pct}%` : "—"}</Text>
+      </View>
+
+      <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
+        {usedStr && totalStr ? `${usedStr} / ${totalStr} used` : "Unavailable"}
+      </Text>
 
       <View
         style={{
           flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "baseline",
+          alignItems: "center",
           justifyContent: "space-between",
-          columnGap: spacing.sm,
-          rowGap: 2,
+          marginTop: 2,
+          paddingTop: spacing.xs,
+          borderTopWidth: 1,
+          borderTopColor: colors.borderHairline,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.xs }}>
-          <Text style={[type("metricCard"), { color: freeStr ? colors.textPrimary : colors.textMuted }]}>
-            {freeStr ?? "—"}
-          </Text>
-          {freeStr ? <Text style={[type("label"), { color: colors.textSecondary }]}>free</Text> : null}
-        </View>
-
-        {totalStr && usedStr ? (
-          <Text style={[type("captionMono"), { color: colors.textSecondary }]}>
-            {usedStr} used · of {totalStr}
-          </Text>
-        ) : null}
-      </View>
-
-      <View
-        style={{
-          height: 4,
-          borderRadius: radius.bar,
-          backgroundColor: colors.bgElevated,
-          overflow: "hidden",
-        }}
-      >
-        {usage ? (
-          <View
-            style={{
-              height: "100%",
-              width: `${pct}%`,
-              borderRadius: radius.bar,
-              backgroundColor: barColor,
-            }}
-          />
-        ) : null}
-      </View>
-
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={[type("caption"), { color: colors.textMuted }]}>{formatRelativeAge(timestamp)}</Text>
-        <Text style={[type("captionMono"), { color: colors.textMuted }]}>Reported</Text>
+        <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+          {formatRelativeAge(timestamp)}
+        </Text>
+        <Text style={[type("captionMono"), { color: colors.textMuted }]} numberOfLines={1}>
+          Reported
+        </Text>
       </View>
     </View>
   );
@@ -108,7 +113,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <View style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: "row", gap: spacing.md }}>
         <ResourceMeter
           label="RAM"
           totalBytes={snapshot.totalRamBytes}
@@ -117,7 +122,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
           timestamp={snapshot.timestamp}
         />
         <ResourceMeter
-          label="Internal storage"
+          label="Storage"
           totalBytes={snapshot.storageTotalBytes}
           availBytes={snapshot.storageAvailBytes}
           decimals={1}

@@ -99,8 +99,8 @@ describe("Device tab panels (fixtures strictly inside __tests__)", () => {
       </ThemeProvider>
     );
     expect(hw.getByText("FixturePhone")).toBeTruthy();
-    expect(hw.getByText(/7\.00 GB used · of 12\.00 GB/)).toBeTruthy();
-    expect(hw.getByText(/76\.0 GB used · of 256\.0 GB/)).toBeTruthy();
+    expect(hw.getByText("7.00 GB / 12.00 GB used")).toBeTruthy();
+    expect(hw.getByText("76.0 GB / 256.0 GB used")).toBeTruthy();
     expect(hw.getByText(/Restricted by Android SELinux/)).toBeTruthy();
 
     const bat = await render(
