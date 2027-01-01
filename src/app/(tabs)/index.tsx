@@ -38,6 +38,7 @@ import { cleanMetric } from "../../utils/networkMath";
 
 interface VitalCellProps {
   label: string;
+  cornerMeta?: string | null;
   value: string | null;
   unit?: string;
   meta: string;
@@ -45,12 +46,21 @@ interface VitalCellProps {
   borderBottom?: boolean;
 }
 
-function VitalCell({ label, value, unit, meta, borderRight = false, borderBottom = false }: VitalCellProps) {
+function VitalCell({
+  label,
+  cornerMeta,
+  value,
+  unit,
+  meta,
+  borderRight = false,
+  borderBottom = false,
+}: VitalCellProps) {
   const { colors, spacing, type } = useTheme();
   return (
     <View
       style={{
         flex: 1,
+        minWidth: 0,
         padding: spacing.md,
         gap: 3,
         borderRightWidth: borderRight ? 1 : 0,
@@ -58,20 +68,39 @@ function VitalCell({ label, value, unit, meta, borderRight = false, borderBottom
         borderColor: colors.borderHairline,
       }}
     >
-      <Text style={[type("label"), { color: colors.textSecondary }]} numberOfLines={1}>
-        {label}
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.xs,
+        }}
+      >
+        <Text style={[type("label"), { color: colors.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {cornerMeta ? (
+          <Text style={[type("captionMono"), { color: colors.textMuted, flexShrink: 0 }]} numberOfLines={1}>
+            {cornerMeta}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4, minWidth: 0 }}>
         <Text
-          style={[type("metricCard"), { color: value !== null ? colors.textPrimary : colors.textMuted }]}
+          style={[type("metricCard"), { color: value !== null ? colors.textPrimary : colors.textMuted, flexShrink: 1 }]}
           numberOfLines={1}
           adjustsFontSizeToFit
+          minimumFontScale={0.8}
         >
           {value ?? "—"}
         </Text>
-        {value !== null && unit ? <Text style={[type("caption"), { color: colors.textSecondary }]}>{unit}</Text> : null}
+        {value !== null && unit ? (
+          <Text style={[type("caption"), { color: colors.textSecondary, flexShrink: 0 }]} numberOfLines={1}>
+            {unit}
+          </Text>
+        ) : null}
       </View>
-      <Text style={[type("captionMono"), { color: colors.textMuted }]} numberOfLines={1}>
+      <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
         {meta}
       </Text>
     </View>
@@ -146,9 +175,15 @@ export default function HomeScreen() {
 
   const ramUsage = computeUsageRatio(deviceSnap?.totalRamBytes ?? null, deviceSnap?.availRamBytes ?? null);
   const storageUsage = computeUsageRatio(deviceSnap?.storageTotalBytes ?? null, deviceSnap?.storageAvailBytes ?? null);
-  const ramFree = formatStorageGb(deviceSnap?.availRamBytes ?? null, 1);
+  const ramFreeValue =
+    deviceSnap?.availRamBytes !== null && deviceSnap?.availRamBytes !== undefined
+      ? (deviceSnap.availRamBytes / (1024 * 1024 * 1024)).toFixed(1)
+      : null;
   const ramTotal = formatStorageGb(deviceSnap?.totalRamBytes ?? null, 1);
-  const storageFree = formatStorageGb(deviceSnap?.storageAvailBytes ?? null, 0);
+  const storageFreeValue =
+    deviceSnap?.storageAvailBytes !== null && deviceSnap?.storageAvailBytes !== undefined
+      ? (deviceSnap.storageAvailBytes / (1024 * 1024 * 1024)).toFixed(0)
+      : null;
   const storageTotal = formatStorageGb(deviceSnap?.storageTotalBytes ?? null, 0);
 
   const quickActions = [
@@ -321,6 +356,7 @@ export default function HomeScreen() {
         <View style={{ flexDirection: "row" }}>
           <VitalCell
             label="Latency"
+            cornerMeta="ICMP"
             value={pingLatency !== null ? pingLatency.toFixed(0) : null}
             unit="ms"
             meta={pingLatency !== null ? "Ping reply" : "No reply"}
@@ -329,38 +365,36 @@ export default function HomeScreen() {
           />
           <VitalCell
             label="Battery"
+            cornerMeta={
+              batterySnap?.temperatureC !== null && batterySnap?.temperatureC !== undefined
+                ? `${batterySnap.temperatureC.toFixed(1)}°C`
+                : null
+            }
             value={
               batterySnap?.levelPct !== null && batterySnap?.levelPct !== undefined
                 ? String(batterySnap.levelPct)
                 : null
             }
             unit="%"
-            meta={
-              batterySnap
-                ? [
-                    batterySnap.status,
-                    batterySnap.temperatureC !== null ? `${batterySnap.temperatureC.toFixed(1)}°C` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "Android only"
-            }
+            meta={batterySnap ? batterySnap.status || "Reported" : "Android only"}
             borderBottom
           />
         </View>
         <View style={{ flexDirection: "row" }}>
           <VitalCell
-            label="RAM free"
-            value={ramFree}
-            meta={ramTotal && ramUsage ? `of ${ramTotal} · ${ramUsage.usedPercent}% used` : "Android only"}
+            label="RAM"
+            cornerMeta={ramUsage ? `${ramUsage.usedPercent}% used` : null}
+            value={ramFreeValue}
+            unit="GB free"
+            meta={ramTotal ? `of ${ramTotal}` : "Android only"}
             borderRight
           />
           <VitalCell
-            label="Storage free"
-            value={storageFree}
-            meta={
-              storageTotal && storageUsage ? `of ${storageTotal} · ${storageUsage.usedPercent}% used` : "Android only"
-            }
+            label="Storage"
+            cornerMeta={storageUsage ? `${storageUsage.usedPercent}% used` : null}
+            value={storageFreeValue}
+            unit="GB free"
+            meta={storageTotal ? `of ${storageTotal}` : "Android only"}
           />
         </View>
       </View>
