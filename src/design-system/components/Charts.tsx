@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import Svg, { Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { CHART_STYLE } from "../tokens";
 import { useTheme } from "../theme";
 
@@ -15,7 +15,7 @@ export interface SignalGaugeProps {
   size?: number;
 }
 
-// Flat calibrated radial arc gauge — zero glow halos, zero text shadow, tabular numerals.
+// Precision matte instrument gauge — outer bezel, calibrated ticks, scale labels, sweep needle, zero glow slop.
 export function SignalGauge({
   value,
   min,
@@ -24,7 +24,7 @@ export function SignalGauge({
   label,
   statusLabel,
   tone = "accent",
-  size = 220,
+  size = 228,
 }: SignalGaugeProps) {
   const { colors, type } = useTheme();
   const cx = size / 2;
@@ -34,7 +34,7 @@ export function SignalGauge({
   const sweepDeg = 270;
   const safeSpan = Math.max(1e-6, max - min);
   const ratio = value === null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(1, (value - min) / safeSpan));
-  const circumferenceArc = (sweepDeg / 360) * 2 * Math.PI * r;
+  const valueDeg = startDeg + sweepDeg * ratio;
 
   const pt = (radius: number, deg: number) => {
     const rad = (deg * Math.PI) / 180;
@@ -56,16 +56,36 @@ export function SignalGauge({
           ? colors.statusDanger
           : colors.accentPrimary;
 
-  const ticks = Array.from({ length: 9 }, (_, i) => {
-    const deg = startDeg + (i / 8) * sweepDeg;
-    const isMajor = i % 2 === 0;
+  // 25 calibrated ticks (9 major every 3rd step + 16 minor)
+  const ticks = Array.from({ length: 25 }, (_, i) => {
+    const deg = startDeg + (i / 24) * sweepDeg;
+    const isMajor = i % 3 === 0;
+    const isActive = deg <= valueDeg && ratio > 0;
     return {
       key: i,
-      a: pt(r - (isMajor ? 12 : 8), deg),
-      b: pt(r - 4, deg),
+      a: pt(r - (isMajor ? 16 : 11), deg),
+      b: pt(r - 6, deg),
       isMajor,
+      isActive,
     };
   });
+
+  // 5 numeric scale labels along the inside of the dial
+  const scaleLabels = Array.from({ length: 5 }, (_, i) => {
+    const frac = i / 4;
+    const deg = startDeg + frac * sweepDeg;
+    const pos = pt(r - 27, deg);
+    const val = min + frac * (max - min);
+    return {
+      key: i,
+      x: pos.x,
+      y: pos.y + 3.5,
+      text: val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : Math.round(val).toString(),
+    };
+  });
+
+  const needleTip = pt(r - 12, valueDeg);
+  const needleTail = pt(14, valueDeg + 180);
 
   const display = value === null || !Number.isFinite(value) ? "—" : value >= 100 ? value.toFixed(0) : value.toFixed(1);
 
@@ -74,26 +94,32 @@ export function SignalGauge({
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${label}: ${display} ${unit}${statusLabel ? `, ${statusLabel}` : ""}`}
-      style={{ width: size, height: size * 0.86, alignItems: "center", justifyContent: "center" }}
+      style={{ width: size, height: size * 0.9, alignItems: "center", justifyContent: "flex-end", paddingBottom: 6 }}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: "absolute", top: 0 }}>
+        {/* Subtle matte outer bezel */}
+        <Circle cx={cx} cy={cy} r={r + 11} stroke={colors.borderHairline} strokeWidth={1} fill="none" />
+        {/* Inner reference hairline */}
+        <Path
+          d={arc(r - 19, startDeg, startDeg + sweepDeg)}
+          stroke={colors.borderHairline}
+          strokeWidth={1}
+          fill="none"
+          opacity={0.7}
+        />
+        {/* Recessed track arc */}
         <Path
           d={arc(r, startDeg, startDeg + sweepDeg)}
           stroke={colors.bgElevated}
-          strokeWidth={10}
+          strokeWidth={9}
           strokeLinecap="butt"
           fill="none"
         />
+        {/* Active measurement arc */}
         {ratio > 0 ? (
-          <Path
-            d={arc(r, startDeg, startDeg + sweepDeg * ratio)}
-            stroke={activeColor}
-            strokeWidth={10}
-            strokeLinecap="butt"
-            strokeDasharray={`${circumferenceArc} ${circumferenceArc}`}
-            fill="none"
-          />
+          <Path d={arc(r, startDeg, valueDeg)} stroke={activeColor} strokeWidth={9} strokeLinecap="butt" fill="none" />
         ) : null}
+        {/* Calibrated major & minor ticks */}
         {ticks.map((t) => (
           <Line
             key={t.key}
@@ -101,18 +127,52 @@ export function SignalGauge({
             y1={t.a.y}
             x2={t.b.x}
             y2={t.b.y}
-            stroke={t.isMajor ? colors.textSecondary : colors.chartAxis}
-            strokeWidth={t.isMajor ? 1.5 : 1}
+            stroke={t.isActive ? activeColor : t.isMajor ? colors.textSecondary : colors.chartAxis}
+            strokeWidth={t.isMajor ? 1.75 : 1}
           />
         ))}
+        {/* Numeric scale labels */}
+        {scaleLabels.map((lbl) => (
+          <SvgText
+            key={lbl.key}
+            x={lbl.x}
+            y={lbl.y}
+            fill={colors.textMuted}
+            fontSize={9.5}
+            fontWeight="500"
+            textAnchor="middle"
+          >
+            {lbl.text}
+          </SvgText>
+        ))}
+        {/* Precision sweep needle + center pivot */}
+        <Line
+          x1={needleTail.x}
+          y1={needleTail.y}
+          x2={needleTip.x}
+          y2={needleTip.y}
+          stroke={ratio > 0 ? activeColor : colors.textMuted}
+          strokeWidth={2.25}
+          strokeLinecap="round"
+        />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={5.5}
+          fill={colors.bgSurface}
+          stroke={ratio > 0 ? activeColor : colors.textMuted}
+          strokeWidth={2}
+        />
       </Svg>
 
-      <View style={{ alignItems: "center", marginTop: size * 0.08 }}>
-        <Text style={[type("metricHero"), { color: value === null ? colors.textMuted : colors.textPrimary }]}>
-          {display}
-        </Text>
-        <Text style={[type("label"), { color: colors.textSecondary, marginTop: 2 }]}>{unit}</Text>
-        <Text style={[type("caption"), { color: statusLabel ? activeColor : colors.textMuted, marginTop: 6 }]}>
+      <View style={{ alignItems: "center" }}>
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+          <Text style={[type("metricHero"), { color: value === null ? colors.textMuted : colors.textPrimary }]}>
+            {display}
+          </Text>
+          <Text style={[type("label"), { color: colors.textSecondary }]}>{unit}</Text>
+        </View>
+        <Text style={[type("caption"), { color: statusLabel ? activeColor : colors.textMuted, marginTop: 2 }]}>
           {statusLabel ?? label}
         </Text>
       </View>

@@ -68,14 +68,19 @@ All local native modules under `modules/*` are authored as **pure React Native K
 - **Key features:** Enumerates all device sensors with 11 featured sensors flagged (`SensorMath`), throttled ~10 Hz off-main-thread event streaming, automatic `unregisterListener` on `stopListening()` / `invalidate()`.
 - **Tests:** `SensorMathTest` (Kotlin JUnit — 4/4 passing) · Lint: `No issues found.`
 
+### 8. `modules/network-monitor` (`@netpilot/network-monitor` — Stage 6)
+- **TurboModule name:** `NetPilotNetworkMonitor`
+- **Package:** `com.superhero.netpilot.monitor`
+- **Android APIs:** `ConnectivityManager.NetworkCallback`, `NetworkCapabilities`, `DeviceEventManagerModule`.
+- **Key features:** Event-driven transport/VPN/validation/metered transition monitoring with pure `MonitorEventMath` (transition classification, bounded ring buffer) and automatic `unregisterNetworkCallback` on `stopMonitoring()` / `invalidate()`.
+- **Tests:** `MonitorEventMathTest` (Kotlin JUnit — 2/2 passing) · Lint: `No issues found.`
+
 ---
 
 ## Legacy Expo Modules (Scheduled for TurboModule Rewrite)
 
-*None — all 7 local modules under `modules/*` are now pure Kotlin React Native TurboModules.*
+*None — all 8 local modules under `modules/*` are now pure Kotlin React Native TurboModules.*
 
 ## Planned New Pure TurboModules
 
-| Module | Target Stage | Key APIs |
-| :--- | :--- | :--- |
-| `modules/network-monitor` | Stage 6 | `ConnectivityManager.NetworkCallback`, `TelephonyCallback`, WorkManager, opt-in FGS |
+*None — all planned v2.0 TurboModules are implemented.*

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Alert, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Modal, RefreshControl, Text, TouchableOpacity, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Device from "expo-device";
 import {
@@ -124,6 +124,7 @@ export default function HomeScreen() {
   } = useDashboardViewModel();
 
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [radioInfoModalOpen, setRadioInfoModalOpen] = useState(false);
   const [deviceSnap, setDeviceSnap] = useState<NativeDeviceSnapshot | null>(null);
   const [batterySnap, setBatterySnap] = useState<NativeBatterySnapshot | null>(null);
   const dbStatus = getDatabaseStatus();
@@ -242,10 +243,7 @@ export default function HomeScreen() {
   };
 
   const handleShowRadioInfoDetails = () => {
-    Alert.alert(
-      "Radio info",
-      "Opens the optional Android testing menu (*#*#4636#*#*). Support varies by OEM and Android version; if direct launch is blocked, NetPilot prefills the dialer."
-    );
+    setRadioInfoModalOpen(true);
   };
 
   return (
@@ -618,6 +616,94 @@ export default function HomeScreen() {
           </View>
         </View>
       </View>
+      <Modal
+        visible={radioInfoModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRadioInfoModalOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setRadioInfoModalOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0, 0, 0, 0.58)",
+            justifyContent: "center",
+            padding: spacing.xl,
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.bgSurface,
+              borderWidth: 1,
+              borderColor: colors.borderStrong,
+              borderRadius: radius.sheet,
+              padding: spacing.lg,
+              gap: spacing.md,
+              width: "100%",
+              maxWidth: 420,
+              alignSelf: "center",
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 1 }}>
+                <Radio size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+                <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Radio info</Text>
+              </View>
+              <StatusBadge label="Best effort" tone="neutral" />
+            </View>
+
+            <Text style={[type("body"), { color: colors.textSecondary, lineHeight: 20 }]}>
+              Attempts to open the optional Android testing menu directly (*#*#4636#*#*). Availability depends on your
+              OEM and Android version.
+            </Text>
+            <Text style={[type("caption"), { color: colors.textMuted, lineHeight: 17 }]}>
+              NetPilot never modifies protected modem settings or bypasses system restrictions. If direct launch is
+              blocked, it prefills the Phone dialer instead.
+            </Text>
+
+            <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs }}>
+              <TouchableOpacity
+                onPress={() => setRadioInfoModalOpen(false)}
+                accessibilityRole="button"
+                style={{
+                  flex: 1,
+                  minHeight: layout.touchTargetMin - 4,
+                  backgroundColor: colors.bgCanvas,
+                  borderWidth: 1,
+                  borderColor: colors.borderHairline,
+                  borderRadius: radius.control,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={[type("label"), { color: colors.textPrimary }]}>Close</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setRadioInfoModalOpen(false);
+                  handleOpenRadioInfo();
+                }}
+                accessibilityRole="button"
+                style={{
+                  flex: 1,
+                  minHeight: layout.touchTargetMin - 4,
+                  backgroundColor: colors.accentPrimary,
+                  borderRadius: radius.control,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={[type("label"), { color: colors.textOnAccent }]}>Open now</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </ScreenShell>
   );
 }

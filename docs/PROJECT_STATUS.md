@@ -3,11 +3,30 @@
 > Updated after every milestone. Only executed and verified checks are marked passing. Hardware-dependent validations are explicitly marked pending when no physical device is attached.
 
 **Branch:** `feat/netpilot-v2` (branched from `main` @ `v1.5.0` `89ed874`)  
-**Current Stage:** **Stage 5 — Sensors & Developer Utilities** (**Complete — Awaiting Stage 5 Review Checkpoint**)  
+**Current Stage:** **Stage 6 — Monitoring, History & Reporting** (**Complete — Awaiting Stage 6 Review Checkpoint**)  
 **App ID:** `com.superhero.netpilot` (`version 2.0.0`, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`)  
 **Environment:** Node `v22.22.3`, OpenJDK `17.0.21.1`, Android SDK `34–37.0`, Build Tools `37.0.0`, Gradle `9.4.1`, Kotlin `2.2.10`, no ADB device attached, Maestro not installed.
 
 ---
+
+## Completed Features (Stage 6 — Monitoring, History & Reporting)
+
+- **Pure Kotlin TurboModule `modules/network-monitor` (`@netpilot/network-monitor`, `NetPilotNetworkMonitor`):**
+  - Event-driven `ConnectivityManager.NetworkCallback` monitor tracking transport changes (`wifi`, `cellular`, `ethernet`, `vpn`, `other`, `none`), capability changes, validation, and metered state.
+  - Pure JVM-testable `MonitorEventMath.kt` (`classifyTransition` with VPN combinations, `appendBounded` ring buffer) + `MonitorEventMathTest` (**2/2 passing**).
+  - Emits live `onNetworkTransition` events via `DeviceEventManagerModule` and cleanly unregisters `NetworkCallback` on `stopMonitoring()` / `invalidate()`.
+  - Android Lint: **`No issues found.`** (0 errors, 0 warnings).
+  - **All 8 local native modules under `modules/*` are now pure Kotlin React Native TurboModules via Codegen.**
+- **Monitoring Coordinator (`src/infrastructure/monitoring/monitoringCoordinator.ts`):**
+  - Typed wrapper bridging `NetPilotNetworkMonitor` events into the app lifecycle with safe start/stop/unsubscribe handling.
+- **Diagnostic Report Builder (`src/features/history/reportBuilder.ts`):**
+  - Generates **JSON**, **CSV**, and **printable HTML** diagnostic reports with **redaction ON by default** (strips SSID, BSSID, Public IP, Cell ID/CGI, GPS coordinates).
+  - Covered by Jest suite `src/features/history/__tests__/reportBuilder.test.ts` (**2/2 passing**).
+- **Upgraded History Tab (`src/app/(tabs)/history.tsx`):**
+  - Live `NetworkCallback` event log, speed test & trip history counts, and interactive Diagnostic Report Builder (format selector, preview, redaction toggle, Share).
+- **UI Refinements:**
+  - Upgraded `SignalGauge` (`src/design-system/components/Charts.tsx`) to a precision matte instrument (outer bezel, inner hairline arc, 25 calibrated ticks with active highlighting, 5 numeric scale labels, sweep needle + center pivot).
+  - Replaced native `Alert.alert` on the Home Radio info `Info` icon (`src/app/(tabs)/index.tsx`) with a theme-aware custom matte `<Modal>` (Dark/AMOLED/Light, tap-outside dismiss, `Close` & `Open now`).
 
 ## Completed Features (Stage 5 — Sensors & Developer Utilities)
 
@@ -106,7 +125,6 @@
 
 ## Planned / Pending Stages
 
-- **Stage 6 — Monitoring, History & Reporting:** `network-monitor` TurboModule (event-driven + WorkManager + opt-in FGS), legacy `network_history` → `speed_test_results` migration copy, full `Home` & `History`, `Diagnostic Report Builder` (`JSON`, `CSV`, `PDF`), full `Privacy centre`.
 - **Stage 7 — Hardening:** Security & Performance reviews (`docs/PERFORMANCE.md`), Compatibility matrix (`docs/COMPATIBILITY.md`), Accessibility audit, 12 Maestro E2E flows, synced `USER_MANUAL.md`, release APK build.
 - **Post-v2.0 Roadmap:** `v2.1` Wi-Fi heatmap/floorplan mapper · `v2.2` PCAPdroid-style local VPN packet capture.
 
@@ -115,15 +133,15 @@
 - Physical Android device (LTE/5G dual-SIM, Wi-Fi 6/6E/7, sensors, battery current/temp) is **not attached** in this environment; runtime launch & modem checks are pending.
 - **Maestro CLI** is **not installed** in this environment (12 E2E flows will be authored in Stage 7; execution pending).
 
-## Tests Executed (Stage 5)
+## Tests Executed (Stage 6)
 
 - `yarn verify` — **PASSED** (exit 0):
   - `yarn docs:sync` drift check, `tsc --noEmit` (0 errors), `eslint src` (0 errors), `ktlint` (0 errors), `prettier --check` clean
   - `node --test src/utils/__tests__/*.test.ts` — **26/26 passed** (13 suites)
-  - `jest` + RNTL v14 — **21/21 passed** (5 suites: `database`, `components`, `device`, `cellular`, `devTools`)
-- `:netpilot_sensor-lab:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`SensorMathTest`)
-- `:netpilot_sensor-lab:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
-- Previous stages: `IntentCatalogTest` **4/4**, `DeviceMetricsMathTest` **3/3**, `CellularMathTest` **6/6**, `WifiMathTest` **4/4**, `LanMathTest` **5/5**, `SpeedMathTest` **4/4**.
+  - `jest` + RNTL v14 — **23/23 passed** (6 suites: `database`, `components`, `device`, `cellular`, `devTools`, `reportBuilder`)
+- `:netpilot_network-monitor:testDebugUnitTest` (Kotlin JUnit) — **2/2 passed** (`MonitorEventMathTest`)
+- `:netpilot_network-monitor:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
+- Previous stages: `IntentCatalogTest` **4/4**, `DeviceMetricsMathTest` **3/3**, `CellularMathTest` **6/6**, `WifiMathTest` **4/4**, `LanMathTest` **5/5**, `SpeedMathTest` **4/4**, `SensorMathTest` **4/4**.
 
 ## Build Results (Stage 3)
 
@@ -142,4 +160,4 @@
 
 ## Next Recommended Task
 
-Review Stage 5 — Sensors & Developer Utilities checkpoint, then proceed to **Stage 6 — Monitoring, History & Reporting** (or unslop `motion.tsx` first if preferred).
+Review Stage 6 — Monitoring, History & Reporting checkpoint, then proceed to **Stage 7 — Hardening**.

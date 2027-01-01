@@ -1858,6 +1858,10 @@
   version "0.0.0"
   uid ""
 
+"@netpilot/network-monitor@link:./modules/network-monitor":
+  version "0.0.0"
+  uid ""
+
 "@netpilot/network-speed@link:./modules/network-speed":
   version "0.0.0"
   uid ""
