@@ -27,7 +27,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
       <View style={{ flexDirection: "row", gap: spacing.md }}>
         <View style={{ flex: 1 }}>
           <MetricCard
-            label="Available RAM"
+            label="RAM free"
             value={snapshot.availRamBytes !== null ? (snapshot.availRamBytes / 1024 / 1024 / 1024).toFixed(2) : null}
             unit="GB"
             source="reported"
@@ -39,7 +39,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
         </View>
         <View style={{ flex: 1 }}>
           <MetricCard
-            label="Free storage"
+            label="Storage free"
             value={
               snapshot.storageAvailBytes !== null ? (snapshot.storageAvailBytes / 1024 / 1024 / 1024).toFixed(1) : null
             }

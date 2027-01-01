@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Display
 import android.view.WindowManager
@@ -109,6 +110,8 @@ class DeviceDiagnosticsModule(
             append("\"buildDisplay\":${DeviceMetricsMath.jsonStr(Build.DISPLAY)},")
             append("\"buildType\":${DeviceMetricsMath.jsonStr(Build.TYPE)},")
             append("\"buildTags\":${DeviceMetricsMath.jsonStr(Build.TAGS)},")
+            append("\"buildTimeMs\":${Build.TIME.takeIf { it > 0L } ?: "null"},")
+            append("\"uptimeMs\":${SystemClock.elapsedRealtime().takeIf { it >= 0L } ?: "null"},")
             append("\"fingerprint\":${DeviceMetricsMath.jsonStr(Build.FINGERPRINT)},")
             append("\"bootloader\":${DeviceMetricsMath.jsonStr(Build.BOOTLOADER)},")
             append("\"baseband\":${DeviceMetricsMath.jsonStr(baseband)},")
@@ -170,6 +173,18 @@ class DeviceDiagnosticsModule(
             } else {
                 null
             }
+        val manufacturingDateMs =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && intent != null) {
+                intent.getLongExtra("android.os.extra.MANUFACTURING_DATE", -1L).takeIf { it > 0L }?.let { it * 1000L }
+            } else {
+                null
+            }
+        val firstUsageDateMs =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && intent != null) {
+                intent.getLongExtra("android.os.extra.FIRST_USAGE_DATE", -1L).takeIf { it > 0L }?.let { it * 1000L }
+            } else {
+                null
+            }
 
         val currentNowUa = bm?.let { DeviceMetricsMath.cleanBatteryInt(it.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)) }
         val currentAvgUa = bm?.let { DeviceMetricsMath.cleanBatteryInt(it.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)) }
@@ -202,6 +217,8 @@ class DeviceDiagnosticsModule(
             append("\"chargeCounterUah\":${chargeCounterUah ?: "null"},")
             append("\"energyCounterNwh\":${energyCounterNwh ?: "null"},")
             append("\"cycleCount\":${cycleCount ?: "null"},")
+            append("\"manufacturingDateMs\":${manufacturingDateMs ?: "null"},")
+            append("\"firstUsageDateMs\":${firstUsageDateMs ?: "null"},")
             append("\"powerSaveMode\":${powerSave ?: "null"},")
             append("\"present\":${present ?: "null"}")
             append("}")

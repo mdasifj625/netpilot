@@ -32,6 +32,8 @@ export interface NativeDeviceSnapshot {
   buildDisplay: string;
   buildType: string;
   buildTags: string;
+  buildTimeMs: number | null;
+  uptimeMs: number | null;
   fingerprint: string;
   bootloader: string;
   baseband: string | null;
@@ -76,6 +78,8 @@ export interface NativeBatterySnapshot {
   chargeCounterUah: number | null;
   energyCounterNwh: number | null;
   cycleCount: number | null;
+  manufacturingDateMs: number | null;
+  firstUsageDateMs: number | null;
   powerSaveMode: boolean | null;
   present: boolean | null;
   error?: string;

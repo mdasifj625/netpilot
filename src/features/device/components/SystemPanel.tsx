@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { DeviceInfoCard, SectionHeader, StatusBadge, useTheme } from "../../../design-system";
 import type { NativeDeviceSnapshot } from "../../../infrastructure/native/deviceDiagnostics";
+import { formatEpochDate, formatUptime } from "../deviceFormatters";
 
 interface SystemPanelProps {
   snapshot: NativeDeviceSnapshot;
@@ -32,6 +33,24 @@ export function SystemPanel({ snapshot, onCopy }: SystemPanelProps) {
           { label: "Build ID", value: snapshot.buildId },
           { label: "Build display", value: snapshot.buildDisplay },
           { label: "Build type / tags", value: `${snapshot.buildType} / ${snapshot.buildTags}` },
+          {
+            label: "Firmware build date",
+            value: formatEpochDate(snapshot.buildTimeMs),
+            source: "OS build time (NOT device manufacture date)",
+            unavailableReason: "Not exposed",
+          },
+          {
+            label: "Device uptime",
+            value: formatUptime(snapshot.uptimeMs),
+            source: "Since last reboot",
+            unavailableReason: "Not exposed",
+          },
+          {
+            label: "Manufacture / activation date",
+            value: null,
+            source: "Not exposed by public Android APIs",
+            unavailableReason: "Requires OEM / carrier lookup",
+          },
           { label: "Bootloader", value: snapshot.bootloader },
           { label: "Baseband / radio", value: snapshot.baseband, unavailableReason: "Not exposed" },
           { label: "Kernel version", value: snapshot.kernelVersion, unavailableReason: "Not exposed" },

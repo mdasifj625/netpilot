@@ -10,7 +10,9 @@ import {
   formatChargeMah,
   formatCpuFreq,
   formatCurrentMa,
+  formatEpochDate,
   formatStorageGb,
+  formatUptime,
   getBatteryTone,
   getThermalTone,
 } from "../deviceFormatters";
@@ -34,6 +36,10 @@ describe("deviceFormatters", () => {
     expect(getBatteryTone(12, "Discharging")).toBe("danger");
     expect(getThermalTone("Severe")).toBe("danger");
     expect(getThermalTone("None (nominal)")).toBe("success");
+    expect(formatEpochDate(Date.UTC(2026, 4, 12))).toBe("2026-05-12");
+    expect(formatEpochDate(null)).toBeNull();
+    expect(formatUptime((2 * 24 * 60 + 3 * 60 + 15) * 60_000)).toBe("2d 3h 15m");
+    expect(formatUptime(null)).toBeNull();
   });
 });
 
@@ -56,6 +62,8 @@ describe("Device tab panels (fixtures strictly inside __tests__)", () => {
     buildDisplay: "AP3A.1",
     buildType: "user",
     buildTags: "release-keys",
+    buildTimeMs: Date.UTC(2026, 10, 15),
+    uptimeMs: 3 * 60 * 60 * 1000,
     fingerprint: "fp",
     bootloader: "bl",
     baseband: "bb",
@@ -111,6 +119,8 @@ describe("Device tab panels (fixtures strictly inside __tests__)", () => {
             chargeCounterUah: 3500000,
             energyCounterNwh: null,
             cycleCount: null,
+            manufacturingDateMs: null,
+            firstUsageDateMs: null,
             powerSaveMode: false,
             present: true,
           }}
@@ -126,6 +136,8 @@ describe("Device tab panels (fixtures strictly inside __tests__)", () => {
       </ThemeProvider>
     );
     expect(sys.getByText("2026-12-01")).toBeTruthy();
+    expect(sys.getByText("2026-11-15")).toBeTruthy();
+    expect(sys.getByText("3h 0m")).toBeTruthy();
     expect(sys.getByText("android.hardware.telephony")).toBeTruthy();
   });
 });

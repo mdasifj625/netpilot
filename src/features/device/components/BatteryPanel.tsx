@@ -6,6 +6,7 @@ import {
   deriveBatteryPowerWatts,
   formatChargeMah,
   formatCurrentMa,
+  formatEpochDate,
   getBatteryTone,
   getHealthTone,
 } from "../deviceFormatters";
@@ -135,6 +136,18 @@ export function BatteryPanel({ snapshot }: BatteryPanelProps) {
             value: snapshot.cycleCount,
             source: "Android 14+ (API 34+) OEM-dependent",
             unavailableReason: "Not exposed on this OS/OEM",
+          },
+          {
+            label: "Battery manufacture date",
+            value: formatEpochDate(snapshot.manufacturingDateMs),
+            source: "Battery only (API 34+ OEM-dependent)",
+            unavailableReason: "Not exposed by OEM",
+          },
+          {
+            label: "Battery first usage date",
+            value: formatEpochDate(snapshot.firstUsageDateMs),
+            source: "Battery only (API 34+ OEM-dependent)",
+            unavailableReason: "Not exposed by OEM",
           },
         ]}
       />

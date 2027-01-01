@@ -61,11 +61,24 @@ export function MetricCard({
         gap: spacing.xs,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-        <Text style={[type("label"), { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: spacing.sm,
+          rowGap: spacing.xs,
+        }}
+      >
+        <Text style={[type("label"), { color: colors.textSecondary, flexShrink: 1, minWidth: 72 }]} numberOfLines={1}>
           {label}
         </Text>
-        {statusLabel ? <StatusBadge label={statusLabel} tone={statusTone} /> : null}
+        {statusLabel ? (
+          <View style={{ flexShrink: 0 }}>
+            <StatusBadge label={statusLabel} tone={statusTone} />
+          </View>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.xs, marginTop: 2 }}>
