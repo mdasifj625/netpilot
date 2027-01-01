@@ -1,28 +1,17 @@
-import { requireNativeModule } from "expo-modules-core";
-
-interface NativeWifiAnalyzer {
-  startScan(): boolean;
-  getLastScanTimestamp(): number;
-  getScanResults(): WifiScanResult[];
-  getConnectedWifiInfo(): ConnectedWifiInfo | null;
-}
-
-let WifiAnalyzer: NativeWifiAnalyzer | null = null;
-try {
-  WifiAnalyzer = requireNativeModule<NativeWifiAnalyzer>("WifiAnalyzer");
-} catch {
-  // Fallback for unsupported platforms (Web / iOS)
-}
+import { Platform } from "react-native";
+import NativeWifiAnalyzer from "./src/specs/NativeWifiAnalyzer";
 
 export interface WifiScanResult {
   ssid: string;
   bssid: string;
   level: number;
   frequency: number;
+  bandLabel?: string;
   capabilities: string;
   channel: number;
   channelWidthMhz?: number;
   wifiStandard: string;
+  timestampMs?: number;
 }
 
 export interface ConnectedWifiInfo {
@@ -30,29 +19,42 @@ export interface ConnectedWifiInfo {
   bssid: string | null;
   level: number | null;
   frequency: number | null;
+  bandLabel?: string | null;
   linkSpeed: number | null;
+  txLinkSpeedMbps?: number | null;
+  rxLinkSpeedMbps?: number | null;
+  wifiStandard?: string | null;
+  source?: string;
+  error?: string;
 }
 
-export const isNativeWifiSupported = WifiAnalyzer !== null;
+export const isNativeWifiSupported = Platform.OS === "android" && NativeWifiAnalyzer !== null;
 
 export function startScan(): boolean {
-  return WifiAnalyzer ? WifiAnalyzer.startScan() : false;
+  return isNativeWifiSupported && NativeWifiAnalyzer ? NativeWifiAnalyzer.startScan() : false;
 }
 
 export function getLastScanTimestamp(): number {
-  return WifiAnalyzer ? WifiAnalyzer.getLastScanTimestamp() : 0;
+  return isNativeWifiSupported && NativeWifiAnalyzer ? NativeWifiAnalyzer.getLastScanTimestamp() : 0;
 }
 
 export function getScanResults(): WifiScanResult[] {
-  if (WifiAnalyzer) {
-    return WifiAnalyzer.getScanResults();
+  if (!isNativeWifiSupported || !NativeWifiAnalyzer) return [];
+  try {
+    const raw = NativeWifiAnalyzer.getScanResultsJson();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as WifiScanResult[]) : [];
+  } catch {
+    return [];
   }
-  return [];
 }
 
 export function getConnectedWifiInfo(): ConnectedWifiInfo | null {
-  if (WifiAnalyzer) {
-    return WifiAnalyzer.getConnectedWifiInfo();
+  if (!isNativeWifiSupported || !NativeWifiAnalyzer) return null;
+  try {
+    const raw = NativeWifiAnalyzer.getConnectedWifiInfoJson();
+    return JSON.parse(raw) as ConnectedWifiInfo;
+  } catch {
+    return null;
   }
-  return null;
 }

@@ -1,4 +1,5 @@
-import { requireNativeModule, type NativeModule } from "expo-modules-core";
+import { DeviceEventEmitter, Platform } from "react-native";
+import NativeNetworkSpeed from "./src/specs/NativeNetworkSpeed";
 
 export interface SpeedTestProgressEvent {
   type: "download" | "upload";
@@ -31,63 +32,42 @@ export interface SpeedTestErrorEvent {
   message: string;
 }
 
-type NetworkSpeedEvents = {
-  onSpeedTestProgress: (event: SpeedTestProgressEvent) => void;
-  onSpeedTestFinished: (event: SpeedTestFinishedEvent) => void;
-  onPingFinished: (event: PingFinishedEvent) => void;
-  onPingProgress: (event: PingProgressEvent) => void;
-  onLoadedLatency: (event: LoadedLatencyEvent) => void;
-  onSpeedTestError: (event: SpeedTestErrorEvent) => void;
-};
-
-declare class NativeNetworkSpeed extends NativeModule<NetworkSpeedEvents> {
-  startSpeedTest(downloadUrl: string, uploadUrl: string, isMulti: boolean): boolean;
-  stopSpeedTest(): boolean;
-}
-
-let NetworkSpeed: NativeNetworkSpeed | null = null;
-try {
-  NetworkSpeed = requireNativeModule<NativeNetworkSpeed>("NetworkSpeed");
-} catch {
-  // Fallback for unsupported platforms (Web / iOS)
-}
-
-export const isNativeSpeedSupported = NetworkSpeed !== null;
+export const isNativeSpeedSupported = Platform.OS === "android" && NativeNetworkSpeed !== null;
 
 export function startSpeedTest(downloadUrl: string, uploadUrl: string, isMulti: boolean): boolean {
-  if (NetworkSpeed) {
-    return NetworkSpeed.startSpeedTest(downloadUrl, uploadUrl, isMulti);
-  }
-  return false;
+  return isNativeSpeedSupported && NativeNetworkSpeed
+    ? NativeNetworkSpeed.startSpeedTest(downloadUrl, uploadUrl, isMulti)
+    : false;
 }
 
 export function stopSpeedTest(): boolean {
-  if (NetworkSpeed) {
-    return NetworkSpeed.stopSpeedTest();
-  }
-  return true;
+  return isNativeSpeedSupported && NativeNetworkSpeed ? NativeNetworkSpeed.stopSpeedTest() : true;
 }
 
 export function addSpeedProgressListener(listener: (event: SpeedTestProgressEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onSpeedTestProgress", listener) : { remove: () => {} };
+  return isNativeSpeedSupported
+    ? DeviceEventEmitter.addListener("onSpeedTestProgress", listener)
+    : { remove: () => {} };
 }
 
 export function addSpeedFinishedListener(listener: (event: SpeedTestFinishedEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onSpeedTestFinished", listener) : { remove: () => {} };
+  return isNativeSpeedSupported
+    ? DeviceEventEmitter.addListener("onSpeedTestFinished", listener)
+    : { remove: () => {} };
 }
 
 export function addPingFinishedListener(listener: (event: PingFinishedEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onPingFinished", listener) : { remove: () => {} };
+  return isNativeSpeedSupported ? DeviceEventEmitter.addListener("onPingFinished", listener) : { remove: () => {} };
 }
 
 export function addPingProgressListener(listener: (event: PingProgressEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onPingProgress", listener) : { remove: () => {} };
+  return isNativeSpeedSupported ? DeviceEventEmitter.addListener("onPingProgress", listener) : { remove: () => {} };
 }
 
 export function addLoadedLatencyListener(listener: (event: LoadedLatencyEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onLoadedLatency", listener) : { remove: () => {} };
+  return isNativeSpeedSupported ? DeviceEventEmitter.addListener("onLoadedLatency", listener) : { remove: () => {} };
 }
 
 export function addSpeedErrorListener(listener: (event: SpeedTestErrorEvent) => void): { remove(): void } {
-  return NetworkSpeed ? NetworkSpeed.addListener("onSpeedTestError", listener) : { remove: () => {} };
+  return isNativeSpeedSupported ? DeviceEventEmitter.addListener("onSpeedTestError", listener) : { remove: () => {} };
 }

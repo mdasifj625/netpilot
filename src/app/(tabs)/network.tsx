@@ -18,6 +18,7 @@ import {
   stopCellularSignalListener,
 } from "../../infrastructure/native/cellularDiagnostics";
 import { isNativeWifiSupported } from "../../../modules/wifi-analyzer";
+import { isNativeLanSupported } from "../../../modules/lan-scanner";
 import { isNativeSpeedSupported } from "../../../modules/network-speed";
 
 type NetworkTab = "cellular" | "wifi" | "lan" | "speed";
@@ -69,10 +70,10 @@ export default function NetworkScreen() {
 
       {segment === "wifi" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Wi-Fi diagnostics" meta="Full overlapping 2.4/5/6 GHz analyzer in Stage 4" />
+          <SectionHeader title="Wi-Fi diagnostics" meta="NetPilotWifiAnalyzer TurboModule" />
           <SettingsShortcutCard
             title="Open Wi-Fi analyzer & LAN panel"
-            description="Existing native Wi-Fi scan list, channel congestion score, and signal tracker."
+            description="Native 2.4/5/6 GHz scan list, channel widths, standards, congestion score, and signal tracker."
             statusLabel={isNativeWifiSupported ? "Available" : "Android only"}
             statusTone={isNativeWifiSupported ? "success" : "warning"}
             leadingIcon={<Wifi size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
@@ -81,13 +82,32 @@ export default function NetworkScreen() {
           {wifiDetails?.ssid ? (
             <DeviceInfoCard
               title="Connected access point"
-              sourceNote="Native API"
+              sourceNote={wifiDetails.source ?? "Native API"}
               rows={[
                 { label: "SSID", value: wifiDetails.ssid },
-                { label: "BSSID", value: wifiDetails.bssid },
-                { label: "RSSI", value: wifiDetails.level !== null ? `${wifiDetails.level} dBm` : null },
-                { label: "Frequency", value: wifiDetails.frequency !== null ? `${wifiDetails.frequency} MHz` : null },
-                { label: "Link speed", value: wifiDetails.linkSpeed !== null ? `${wifiDetails.linkSpeed} Mbps` : null },
+                { label: "BSSID", value: wifiDetails.bssid, mono: true },
+                { label: "Standard", value: wifiDetails.wifiStandard ?? null, unavailableReason: "API 30+" },
+                { label: "Band", value: wifiDetails.bandLabel ?? null },
+                { label: "RSSI", value: wifiDetails.level !== null ? `${wifiDetails.level} dBm` : null, mono: true },
+                {
+                  label: "Frequency",
+                  value: wifiDetails.frequency !== null ? `${wifiDetails.frequency} MHz` : null,
+                  mono: true,
+                },
+                {
+                  label: "Link speed",
+                  value: wifiDetails.linkSpeed !== null ? `${wifiDetails.linkSpeed} Mbps` : null,
+                  mono: true,
+                },
+                {
+                  label: "TX / RX speed",
+                  value:
+                    wifiDetails.txLinkSpeedMbps != null || wifiDetails.rxLinkSpeedMbps != null
+                      ? `${wifiDetails.txLinkSpeedMbps ?? "—"} / ${wifiDetails.rxLinkSpeedMbps ?? "—"} Mbps`
+                      : null,
+                  unavailableReason: "API 29+",
+                  mono: true,
+                },
               ]}
             />
           ) : (
@@ -101,23 +121,35 @@ export default function NetworkScreen() {
 
       {segment === "lan" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Local network (LAN)" meta="CIDR discovery, port audit, and Wake-on-LAN" />
+          <SectionHeader title="Local network (LAN)" meta="NetPilotLanScanner TurboModule" />
           <DeviceInfoCard
             title="Active IP interface"
-            sourceNote="Native API"
+            sourceNote="ConnectivityManager"
             rows={[
               { label: "Transport", value: netDetails?.activeTransport ?? null, unavailableReason: "Unavailable" },
-              { label: "IPv4", value: netDetails?.ipAddress ?? null, unavailableReason: "Unavailable" },
-              { label: "Gateway", value: netDetails?.gateway ?? null, unavailableReason: "Unavailable" },
-              { label: "DNS", value: netDetails?.dns ?? null, unavailableReason: "Unavailable" },
-              { label: "Interface", value: netDetails?.interfaceName ?? null, unavailableReason: "Unavailable" },
+              { label: "IPv4", value: netDetails?.ipAddress ?? null, unavailableReason: "Unavailable", mono: true },
+              { label: "IPv6", value: netDetails?.ipv6Address ?? null, unavailableReason: "Unavailable", mono: true },
+              { label: "Gateway", value: netDetails?.gateway ?? null, unavailableReason: "Unavailable", mono: true },
+              { label: "DNS", value: netDetails?.dns ?? null, unavailableReason: "Unavailable", mono: true },
+              {
+                label: "Interface",
+                value: netDetails?.interfaceName ?? null,
+                unavailableReason: "Unavailable",
+                mono: true,
+              },
+              {
+                label: "VPN / Metered",
+                value: netDetails
+                  ? `${netDetails.vpnActive ? "VPN on" : "No VPN"} · ${netDetails.isMetered ? "Metered" : "Unmetered"}`
+                  : null,
+              },
             ]}
           />
           <SettingsShortcutCard
             title="Open LAN discovery & port scanner"
-            description="Sweep active IPv4 subnet, audit common/custom ports, and send Wake-on-LAN packets."
-            statusLabel={isNativeWifiSupported ? "Available" : "Android only"}
-            statusTone={isNativeWifiSupported ? "success" : "warning"}
+            description="Sweep active IPv4 subnet, audit common/custom ports, ICMP vs TCP fallback ping, DNS, and Wake-on-LAN."
+            statusLabel={isNativeLanSupported ? "Available" : "Android only"}
+            statusTone={isNativeLanSupported ? "success" : "warning"}
             onPress={() => router.push("/wifi-panel")}
           />
         </View>
@@ -125,10 +157,21 @@ export default function NetworkScreen() {
 
       {segment === "speed" ? (
         <View style={{ gap: spacing.lg }}>
-          <SectionHeader title="Internet diagnostics & speed test" meta="TCP/HTTPS & IPv4/v6 expansion in Stage 4" />
+          <SectionHeader title="Internet diagnostics & speed test" meta="NetPilotNetworkSpeed TurboModule" />
+          <DeviceInfoCard
+            title="Safety caps & policy"
+            sourceNote="docs/SPEED_TEST.md"
+            rows={[
+              { label: "Protocol", value: "HTTPS only (cleartext blocked)" },
+              { label: "Phase duration cap", value: "8 s per down/up phase", mono: true },
+              { label: "Phase payload cap", value: "250 MB per down/up phase", mono: true },
+              { label: "Buffer footprint", value: "32 KB read / 16 KB write", mono: true },
+              { label: "Latency method", value: "HTTP HEAD (separate from ICMP loss)" },
+            ]}
+          />
           <SettingsShortcutCard
             title="Open speed & bufferbloat test"
-            description="Run OkHttp multi-stream throughput, idle ping/jitter, and loaded latency measurements."
+            description="Run bounded multi-stream throughput, idle HTTP HEAD ping/jitter, and loaded latency tests."
             statusLabel={isNativeSpeedSupported ? "Available" : "Android only"}
             statusTone={isNativeSpeedSupported ? "success" : "warning"}
             leadingIcon={<Gauge size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}

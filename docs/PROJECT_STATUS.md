@@ -3,11 +3,28 @@
 > Updated after every milestone. Only executed and verified checks are marked passing. Hardware-dependent validations are explicitly marked pending when no physical device is attached.
 
 **Branch:** `feat/netpilot-v2` (branched from `main` @ `v1.5.0` `89ed874`)  
-**Current Stage:** **Stage 3 — Cellular** (**Complete — Awaiting Stage 3 Review Checkpoint**)  
+**Current Stage:** **Stage 4 — Wi-Fi & Internet** (**Complete — Awaiting Stage 4 Review Checkpoint**)  
 **App ID:** `com.superhero.netpilot` (`version 2.0.0`, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`)  
 **Environment:** Node `v22.22.3`, OpenJDK `17.0.21.1`, Android SDK `34–37.0`, Build Tools `37.0.0`, Gradle `9.4.1`, Kotlin `2.2.10`, no ADB device attached, Maestro not installed.
 
 ---
+
+## Completed Features (Stage 4 — Wi-Fi & Internet)
+
+- **Zero remaining legacy `expo-modules-core` local modules.** All 6 local modules under `modules/*` are now pure Kotlin React Native TurboModules via Codegen (`BaseReactPackage` + `Native*Spec.ts`).
+- **`modules/wifi-analyzer` (`@netpilot/wifi-analyzer`, `NetPilotWifiAnalyzer`):**
+  - API 31+ `ConnectivityManager` `TransportInfo` preferred path for connected `WifiInfo` (falls back to `WifiManager.connectionInfo` on API 26–30).
+  - Pure JVM-testable `WifiMath.kt` (2.4/5/6 GHz channels, bands, widths incl. 320 MHz, SSID cleanup) + `WifiMathTest` (4/4 passing).
+  - Adds `bandLabel`, `wifiStandard`, `txLinkSpeedMbps`, `rxLinkSpeedMbps`, `source`, and explicit `checkSelfPermission` guards + library `AndroidManifest.xml`.
+- **`modules/lan-scanner` (`@netpilot/lan-scanner`, `NetPilotLanScanner`):**
+  - Pure JVM-testable `LanMath.kt` (strict IPv4/host validation, ICMP RTT parser, jitter/loss math, MAC sanitizer) + `LanMathTest` (5/5 passing).
+  - Separates `icmpReceived`/`icmpLossPercent` from `tcpFallbackReceived` so ICMP packet loss is never conflated with TCP/HTTP reachability.
+  - Preserves live event streaming (`onDeviceFound`, `onScanProgress`, `onScanFinished`) via `DeviceEventManagerModule`.
+- **`modules/network-speed` (`@netpilot/network-speed`, `NetPilotNetworkSpeed`):**
+  - Pure JVM-testable `SpeedMath.kt` (throughput, jitter, Cloudflare host check, budget guards) + `SpeedMathTest` (4/4 passing).
+  - Enforces explicit safety caps: **8 s** max per phase, **250 MB** max per phase, **32 KB / 16 KB** streaming buffers, **HTTPS only**, Cloudflare headers attached only on Cloudflare hosts.
+  - Documented endpoint policy and honest disclaimers in `docs/SPEED_TEST.md`.
+- **Network Tab (`src/app/(tabs)/network.tsx`):** Updated Wi-Fi, LAN, and Speed tabs to surface new TurboModule metadata (`wifiStandard`, `bandLabel`, TX/RX speeds, `source`, IPv6, VPN/metered, and speed-test safety caps) and fixed LAN shortcut gating (`isNativeLanSupported`).
 
 ## Completed Features (Stage 3 — Cellular)
 
@@ -68,11 +85,10 @@
 
 ## In-Progress Features
 
-- None (paused at Stage 3 review checkpoint).
+- None (paused at Stage 4 review checkpoint).
 
 ## Planned / Pending Stages
 
-- **Stage 4 — Wi-Fi & Internet:** Rewrite `wifi-analyzer` (`TransportInfo`, 2.4/5/6 GHz overlapping spectrum, mesh grouping), `lan-scanner`, `network-speed` (duration, payload, memory caps, data estimate, TCP/HTTPS, IPv4/v6, Cloudflare usage policy).
 - **Stage 5 — Sensors & Developer Utilities:** `sensor-lab` TurboModule (11 featured sensors + catalog + oscilloscope + opt-in recording) + all 20 isolated Developer Toolbox tools + `Advanced Access & ADB` importer + unslopped `GPS Speedometer`.
 - **Stage 6 — Monitoring, History & Reporting:** `network-monitor` TurboModule (event-driven + WorkManager + opt-in FGS), legacy `network_history` → `speed_test_results` migration copy, full `Home` & `History`, `Diagnostic Report Builder` (`JSON`, `CSV`, `PDF`), full `Privacy centre`.
 - **Stage 7 — Hardening:** Security & Performance reviews (`docs/PERFORMANCE.md`), Compatibility matrix (`docs/COMPATIBILITY.md`), Accessibility audit, 12 Maestro E2E flows, synced `USER_MANUAL.md`, release APK build.
@@ -83,21 +99,19 @@
 - Physical Android device (LTE/5G dual-SIM, Wi-Fi 6/6E/7, sensors, battery current/temp) is **not attached** in this environment; runtime launch & modem checks are pending.
 - **Maestro CLI** is **not installed** in this environment (12 E2E flows will be authored in Stage 7; execution pending).
 
-## Tests Executed (Stage 3)
+## Tests Executed (Stage 4)
 
 - `yarn verify` — **PASSED** (exit 0):
   - `yarn docs:sync` drift check, `tsc --noEmit` (0 errors), `eslint src` (0 errors), `ktlint` (0 errors), `prettier --check` clean
   - `node --test src/utils/__tests__/*.test.ts` — **26/26 passed** (13 suites)
-  - `jest` + RNTL v14 — **17/17 passed** (4 suites: `database.test.ts`, `components.test.tsx`, `device.test.tsx`, `cellular.test.tsx`)
-- `:netpilot_cellular-diagnostics:testDebugUnitTest` (Kotlin JUnit) — **6/6 passed** (`CellularMathTest`)
-- `:netpilot_cellular-diagnostics:lintDebug` (Android Lint) — **0 `MissingPermission` errors** (cleared via library `AndroidManifest.xml` + explicit `checkSelfPermission` runtime guards). Remaining lint items are `[NewApi]` checks on API 28/29 telephony helpers (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) for `minSdk 26`.
-- `:netpilot_network-intent:testDebugUnitTest` — **4/4 passed** (`IntentCatalogTest`, incl. `launchDiagnosticCode` target lookup)
-- `:netpilot_network-intent:lintDebug` — Task succeeded (`0 errors, 1 warning`)
-- `:netpilot_device-diagnostics:testDebugUnitTest` (Stage 2) — **3/3 passed** (`DeviceMetricsMathTest`)
-- `:netpilot_device-diagnostics:lintDebug` (Stage 2) — **`No issues found.`** (0 errors, 0 warnings)
-- `:netpilot_network-intent:testDebugUnitTest` (Stage 1) — **3/3 passed** (`IntentCatalogTest`)
-- `:netpilot_network-intent:lintDebug` (Stage 1) — `0 errors, 1 warning`
-- `:app:lintDebug` (Stage 1) — `0 errors, 64 warnings`
+  - `jest` + RNTL v14 — **17/17 passed** (4 suites)
+- `:netpilot_wifi-analyzer:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`WifiMathTest`)
+- `:netpilot_wifi-analyzer:lintDebug` (Android Lint) — `1 error` (`CoarseLocation` library manifest hint; host app already declares `ACCESS_COARSE_LOCATION`)
+- `:netpilot_lan-scanner:testDebugUnitTest` (Kotlin JUnit) — **5/5 passed** (`LanMathTest`)
+- `:netpilot_lan-scanner:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
+- `:netpilot_network-speed:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`SpeedMathTest`)
+- `:netpilot_network-speed:lintDebug` (Android Lint) — **`0 errors, 2 warnings`**
+- Previous stages: `IntentCatalogTest` **4/4**, `DeviceMetricsMathTest` **3/3**, `CellularMathTest` **6/6** (`0` `MissingPermission` errors).
 
 ## Build Results (Stage 3)
 
@@ -107,13 +121,13 @@
 
 ## Known Limitations
 
-- Legacy modules (`wifi-analyzer`, `lan-scanner`, `network-speed`) still use `expo-modules-core` until Stage 4 rewrites them as pure TurboModules.
-- Legacy panels (`motion.tsx`, `wifi-panel.tsx`, `speed-panel.tsx`) are scheduled for unslop migration in Stages 4–5.
+- Standalone legacy panels (`wifi-panel.tsx`, `speed-panel.tsx`, `motion.tsx`) still use the older dark slate NativeWind styling (will be migrated to full `unslop` matte components in Stage 4.1 / Stage 5).
+- `:netpilot_wifi-analyzer:lintDebug` reported 1 `CoarseLocation` library manifest hint (host app declares both `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`).
 - `:netpilot_cellular-diagnostics:lintDebug` has `0` `MissingPermission` errors; remaining `[NewApi]` findings cover API 28/29 telephony APIs (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) under `minSdk 26`.
 - Ordinary SQLite (`netpilot.db`) uses Android OS FBE rather than app-layer SQLCipher encryption (`docs/ADR/0008-sqlcipher-keystore-evaluation.md`).
 - Legacy `network_history` → `speed_test_results` one-time migration copy will be added in Stage 6 when the full `History` tab replaces legacy `speed-panel.tsx`.
-- App launch / live rendering and physical hardware validation (dual-SIM RF, NR SA/NSA, neighbor cells, dial codes) were **not** executed (no Android device attached).
+- App launch / live rendering and physical hardware validation (Wi-Fi 6/6E/7 `TransportInfo`, LAN sweeps, speed test throughput) were **not** executed (no Android device attached).
 
 ## Next Recommended Task
 
-Review Stage 3 — Cellular checkpoint, then proceed to **Stage 4 — Wi-Fi & Internet** (pure TurboModule rewrites of `wifi-analyzer`, `lan-scanner`, and `network-speed`, plus unslopping `wifi-panel.tsx` and `speed-panel.tsx`).
+Review Stage 4 — Wi-Fi & Internet checkpoint, then proceed to **Stage 5 — Sensors & Developer Utilities** (`sensor-lab` TurboModule, 20 Developer Toolbox tools, `Advanced Access & ADB` guide + Zod importer, and unslopping `GPS Speedometer`).

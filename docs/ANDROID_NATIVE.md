@@ -40,15 +40,32 @@ All local native modules under `modules/*` are authored as **pure React Native K
 - **Key fixes & features:** Pure `CellularMath` helper (zero-framework JUnit-tested), fixes LTE↔NR cross-tech `SignalStrength` fallback contamination, fixes `n78`/`n77` band overlap, separates NR `SS-*` / `CSI-*` metrics, adds LTE `CQI`/`timingAdvance`/`bandwidthKhz`, `CellInfoCdma`, `cellTimestampMs`/`isStale`, and lifecycle-safe listener unregister on `stopSignalListener()` / `invalidate()`.
 - **Tests:** `CellularMathTest` (Kotlin JUnit — 6/6 passing).
 
+### 4. `modules/wifi-analyzer` (`@netpilot/wifi-analyzer` — Stage 4)
+- **TurboModule name:** `NetPilotWifiAnalyzer`
+- **Package:** `com.superhero.netpilot.wifi`
+- **Android APIs:** `ConnectivityManager` `TransportInfo` (API 31+ preferred), `WifiManager`, `ScanResult`.
+- **Key features:** 2.4/5/6 GHz channel/band/width math (`WifiMath`), TX/RX link speeds, Wi-Fi 4–7 standard labels, explicit `checkSelfPermission` guards + library `AndroidManifest.xml`.
+- **Tests:** `WifiMathTest` (Kotlin JUnit — 4/4 passing).
+
+### 5. `modules/lan-scanner` (`@netpilot/lan-scanner` — Stage 4)
+- **TurboModule name:** `NetPilotLanScanner`
+- **Package:** `com.superhero.netpilot.lan`
+- **Android APIs:** `ConnectivityManager`, `Socket`, `DatagramSocket`, `InetAddress`, `DeviceEventManagerModule`.
+- **Key features:** Strict IPv4/host validation (`LanMath`), CIDR sweep, port scanner, ICMP vs TCP fallback ping separation (`icmpReceived`/`tcpFallbackReceived`), DNS benchmark, traceroute, Wake-on-LAN.
+- **Tests:** `LanMathTest` (Kotlin JUnit — 5/5 passing) · Lint: `No issues found.`
+
+### 6. `modules/network-speed` (`@netpilot/network-speed` — Stage 4)
+- **TurboModule name:** `NetPilotNetworkSpeed`
+- **Package:** `com.superhero.netpilot.speed`
+- **Android APIs:** `OkHttpClient`, `ConnectivityManager`, `DeviceEventManagerModule`.
+- **Key features:** Bounded HTTPS-only multi-stream tests (8 s / 250 MB phase caps, 32 KB / 16 KB buffers), Cloudflare headers restricted to Cloudflare hosts (`docs/SPEED_TEST.md`), idle HTTP HEAD ping/jitter and loaded latency probes.
+- **Tests:** `SpeedMathTest` (Kotlin JUnit — 4/4 passing) · Lint: `0 errors, 2 warnings`.
+
 ---
 
 ## Legacy Expo Modules (Scheduled for TurboModule Rewrite)
 
-| Module | Current Bridge | Rewrite Stage |
-| :--- | :--- | :--- |
-| `modules/wifi-analyzer` | `expo-modules-core` | Stage 4 |
-| `modules/lan-scanner` | `expo-modules-core` | Stage 4 |
-| `modules/network-speed` | `expo-modules-core` | Stage 4 |
+*None — all 6 local modules under `modules/*` are now pure Kotlin React Native TurboModules.*
 
 ## Planned New Pure TurboModules
 

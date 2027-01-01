@@ -1850,7 +1850,19 @@
   version "0.0.0"
   uid ""
 
+"@netpilot/lan-scanner@link:./modules/lan-scanner":
+  version "0.0.0"
+  uid ""
+
 "@netpilot/network-intent@link:./modules/network-intent":
+  version "0.0.0"
+  uid ""
+
+"@netpilot/network-speed@link:./modules/network-speed":
+  version "0.0.0"
+  uid ""
+
+"@netpilot/wifi-analyzer@link:./modules/wifi-analyzer":
   version "0.0.0"
   uid ""
 

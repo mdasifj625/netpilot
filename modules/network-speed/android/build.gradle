@@ -1,20 +1,17 @@
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
+apply plugin: 'com.facebook.react'
 
 group = 'com.superhero.netpilot.speed'
-version = '1.0.0'
+version = '2.0.0'
 
 android {
-  namespace "com.superhero.netpilot.speed"
+  namespace 'com.superhero.netpilot.speed'
   compileSdkVersion rootProject.ext.has('compileSdkVersion') ? rootProject.ext.get('compileSdkVersion') : 37
 
   defaultConfig {
-    minSdkVersion rootProject.ext.has('minSdkVersion') ? rootProject.ext.get('minSdkVersion') : 24
+    minSdkVersion rootProject.ext.has('minSdkVersion') ? rootProject.ext.get('minSdkVersion') : 26
     targetSdkVersion rootProject.ext.has('targetSdkVersion') ? rootProject.ext.get('targetSdkVersion') : 37
-  }
-
-  lint {
-    abortOnError = false
   }
 
   compileOptions {
@@ -25,10 +22,16 @@ android {
   kotlinOptions {
     jvmTarget = '17'
   }
+
+  lint {
+    abortOnError = false
+    warningsAsErrors = false
+  }
 }
 
 dependencies {
-  implementation project(':expo-modules-core')
+  implementation "com.facebook.react:react-android"
   implementation "org.jetbrains.kotlin:kotlin-stdlib"
-  implementation "com.squareup.okhttp3:okhttp:4.12.1"
+  implementation "com.squareup.okhttp3:okhttp:4.12.0"
+  testImplementation "junit:junit:4.13.2"
 }

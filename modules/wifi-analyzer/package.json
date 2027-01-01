@@ -1,0 +1,16 @@
+{
+  "name": "@netpilot/wifi-analyzer",
+  "version": "2.0.0",
+  "description": "Pure React Native TurboModule for Android Wi-Fi scan results, channel widths, standards, and connected link info.",
+  "main": "index.ts",
+  "react-native": "index.ts",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "NetPilotWifiAnalyzerSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.superhero.netpilot.wifi"
+    }
+  }
+}
