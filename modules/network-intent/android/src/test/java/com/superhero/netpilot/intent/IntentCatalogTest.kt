@@ -37,4 +37,13 @@ class IntentCatalogTest {
         assertTrue(json.contains("\"supported\":false"))
         assertEquals("a\\\"b\\\\c", IntentCatalog.escapeJson("a\"b\\c"))
     }
+
+    @Test
+    fun diagnosticCodeTargetsResolveKnownCodesSafely() {
+        val radioTargets = IntentCatalog.candidateComponentsForCode("*#*#4636#*#*")
+        assertTrue(radioTargets.isNotEmpty())
+        assertEquals("com.android.phone", radioTargets.first().packageName)
+        assertTrue(IntentCatalog.candidateComponentsForCode(" *#*#426#*#* ").isNotEmpty())
+        assertTrue(IntentCatalog.candidateComponentsForCode("*#06#").isEmpty())
+    }
 }

@@ -90,7 +90,9 @@
   - `node --test src/utils/__tests__/*.test.ts` — **26/26 passed** (13 suites)
   - `jest` + RNTL v14 — **17/17 passed** (4 suites: `database.test.ts`, `components.test.tsx`, `device.test.tsx`, `cellular.test.tsx`)
 - `:netpilot_cellular-diagnostics:testDebugUnitTest` (Kotlin JUnit) — **6/6 passed** (`CellularMathTest`)
-- `:netpilot_cellular-diagnostics:lintDebug` (Android Lint) — Task succeeded (`abortOnError = false`), report flagged **10 `MissingPermission` errors** because the library module relies on host app manifest permissions & runtime `SecurityException` catches rather than explicit `checkSelfPermission` guards inside the library module (flagged for cleanup).
+- `:netpilot_cellular-diagnostics:lintDebug` (Android Lint) — **0 `MissingPermission` errors** (cleared via library `AndroidManifest.xml` + explicit `checkSelfPermission` runtime guards). Remaining lint items are `[NewApi]` checks on API 28/29 telephony helpers (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) for `minSdk 26`.
+- `:netpilot_network-intent:testDebugUnitTest` — **4/4 passed** (`IntentCatalogTest`, incl. `launchDiagnosticCode` target lookup)
+- `:netpilot_network-intent:lintDebug` — Task succeeded (`0 errors, 1 warning`)
 - `:netpilot_device-diagnostics:testDebugUnitTest` (Stage 2) — **3/3 passed** (`DeviceMetricsMathTest`)
 - `:netpilot_device-diagnostics:lintDebug` (Stage 2) — **`No issues found.`** (0 errors, 0 warnings)
 - `:netpilot_network-intent:testDebugUnitTest` (Stage 1) — **3/3 passed** (`IntentCatalogTest`)
@@ -107,7 +109,7 @@
 
 - Legacy modules (`wifi-analyzer`, `lan-scanner`, `network-speed`) still use `expo-modules-core` until Stage 4 rewrites them as pure TurboModules.
 - Legacy panels (`motion.tsx`, `wifi-panel.tsx`, `speed-panel.tsx`) are scheduled for unslop migration in Stages 4–5.
-- `:netpilot_cellular-diagnostics:lintDebug` reported 10 `MissingPermission` errors (host app declares permissions and module catches `SecurityException`, but explicit `checkSelfPermission` checks in the library module are not yet added).
+- `:netpilot_cellular-diagnostics:lintDebug` has `0` `MissingPermission` errors; remaining `[NewApi]` findings cover API 28/29 telephony APIs (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) under `minSdk 26`.
 - Ordinary SQLite (`netpilot.db`) uses Android OS FBE rather than app-layer SQLCipher encryption (`docs/ADR/0008-sqlcipher-keystore-evaluation.md`).
 - Legacy `network_history` → `speed_test_results` one-time migration copy will be added in Stage 6 when the full `History` tab replaces legacy `speed-panel.tsx`.
 - App launch / live rendering and physical hardware validation (dual-SIM RF, NR SA/NSA, neighbor cells, dial codes) were **not** executed (no Android device attached).

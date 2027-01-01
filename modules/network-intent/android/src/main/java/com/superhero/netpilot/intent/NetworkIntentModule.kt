@@ -49,31 +49,31 @@ class NetworkIntentModule(
     override fun launchMobileNetworkSettings(): Boolean = launchShortcut("mobile_network") == "opened"
 
     // Best-effort optional shortcut: always validates via resolveActivity() before launching.
-    override fun launchRadioInfoStatus(): String {
-        val candidates =
-            listOf(
-                Intent(Intent.ACTION_MAIN).apply {
-                    component = ComponentName("com.android.phone", "com.android.phone.settings.RadioInfo")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-                Intent().apply {
-                    component =
-                        ComponentName("com.android.settings", "com.android.settings.Settings\$TestingSettingsActivity")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-            )
+    override fun launchRadioInfoStatus(): String = launchDiagnosticCode("*#*#4636#*#*")
 
-        for (intent in candidates) {
-            if (tryResolveAndLaunch(intent, "radio_info:${intent.component?.className}")) {
+    // Best-effort direct launch for well-known diagnostic dial codes:
+    // tries known Activity components via resolveActivity(), then falls back to ACTION_DIAL prefill.
+    override fun launchDiagnosticCode(code: String): String {
+        val cleanCode = code.trim()
+        if (cleanCode.isEmpty()) return "failed"
+
+        val targets = IntentCatalog.candidateComponentsForCode(cleanCode)
+        for (target in targets) {
+            val intent =
+                Intent().apply {
+                    component = ComponentName(target.packageName, target.className)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            if (tryResolveAndLaunch(intent, "diag:$cleanCode:${target.className}")) {
                 return "opened"
             }
         }
 
         val dialIntent =
-            Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode("*#*#4636#*#*")}")).apply {
+            Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(cleanCode)}")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-        return if (tryResolveAndLaunch(dialIntent, "radio_info_dialer")) {
+        return if (tryResolveAndLaunch(dialIntent, "diag_dialer:$cleanCode")) {
             "dialer_fallback"
         } else {
             "failed"

@@ -1,6 +1,8 @@
 package com.superhero.netpilot.cellular.utils
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
@@ -10,6 +12,8 @@ import org.json.JSONObject
 object NetworkDetailsMapper {
     fun getNetworkDetailsJson(context: Context): String {
         val obj = JSONObject()
+        val hasNetworkState =
+            context.checkSelfPermission(Manifest.permission.ACCESS_NETWORK_STATE) == PackageManager.PERMISSION_GRANTED
         val totalRx = TrafficStats.getTotalRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
         val totalTx = TrafficStats.getTotalTxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
         val mobileRx = TrafficStats.getMobileRxBytes().let { if (it == TrafficStats.UNSUPPORTED.toLong()) null else it }
@@ -31,6 +35,10 @@ object NetworkDetailsMapper {
         obj.put("mobileTxBytes", mobileTx?.toDouble() ?: JSONObject.NULL)
 
         try {
+            if (!hasNetworkState) {
+                obj.put("error", "permission_denied: ACCESS_NETWORK_STATE")
+                return obj.toString()
+            }
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNetwork = cm.activeNetwork
             if (activeNetwork != null) {

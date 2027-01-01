@@ -6,6 +6,7 @@ export interface Spec extends TurboModule {
   launchShortcut(shortcutId: string): string;
   launchMobileNetworkSettings(): boolean;
   launchRadioInfoStatus(): string;
+  launchDiagnosticCode(code: string): string;
   copyToClipboard(text: string): boolean;
 }
 

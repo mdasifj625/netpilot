@@ -52,6 +52,17 @@ export function launchRadioInfoStatus(): RadioInfoStatus {
   return "failed";
 }
 
+export function launchDiagnosticCode(code: string): RadioInfoStatus {
+  if (Platform.OS !== "android" || !NativeNetworkIntent) {
+    return "unavailable";
+  }
+  const status = NativeNetworkIntent.launchDiagnosticCode(code);
+  if (status === "opened" || status === "dialer_fallback" || status === "failed") {
+    return status;
+  }
+  return "failed";
+}
+
 export function launchMobileNetworkSettings(): boolean {
   if (Platform.OS !== "android" || !NativeNetworkIntent) {
     return false;

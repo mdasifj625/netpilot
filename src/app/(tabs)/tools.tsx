@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Alert, Linking, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
 import { Navigation, Phone, Radio, SlidersHorizontal, Terminal, Wrench } from "lucide-react-native";
 import {
@@ -12,6 +12,7 @@ import {
 } from "../../design-system";
 import {
   getIntentCapabilityMatrix,
+  launchDiagnosticCode,
   launchRadioInfoStatus,
   launchSettingsShortcut,
 } from "../../../modules/network-intent";
@@ -66,13 +67,17 @@ export default function ToolsScreen() {
   const { colors, icon, layout, radius, spacing, type } = useTheme();
   const matrix = useMemo(() => getIntentCapabilityMatrix(), []);
 
-  const handleOpenDialCode = async (code: string) => {
-    const url = `tel:${encodeURIComponent(code)}`;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert("Dialer unavailable", `Could not prefill ${code}. Enter it manually in the Phone app if supported.`);
+  const handleOpenDialCode = (code: string) => {
+    const status = launchDiagnosticCode(code);
+    if (status === "opened") return;
+    if (status === "dialer_fallback") {
+      Alert.alert(
+        "Dialer opened",
+        `Direct launch was blocked or unavailable on this OEM, so ${code} was prefilled in the Phone app.`
+      );
+      return;
     }
+    Alert.alert("Unavailable", `Could not launch or prefill ${code} on this device.`);
   };
 
   const handleShortcut = (id: string, fallbackNote: string) => {

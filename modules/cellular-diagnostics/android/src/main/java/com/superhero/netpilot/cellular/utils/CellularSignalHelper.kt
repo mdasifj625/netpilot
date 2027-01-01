@@ -1,6 +1,8 @@
 package com.superhero.netpilot.cellular.utils
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.telephony.CellIdentityNr
@@ -24,11 +26,18 @@ object CellularSignalHelper {
     private var lastModemScanMs: Long = 0L
     private const val MODEM_SCAN_MIN_INTERVAL_MS = 5_000L
 
+    private fun hasFineLocation(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasReadPhoneState(context: Context): Boolean =
+        context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+
     fun requestModemScan(
         context: Context,
         telephonyManager: TelephonyManager,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (!hasFineLocation(context)) return
         val now = System.currentTimeMillis()
         if (now - lastModemScanMs < MODEM_SCAN_MIN_INTERVAL_MS) return
         lastModemScanMs = now
@@ -55,19 +64,29 @@ object CellularSignalHelper {
         }
     }
 
-    private fun getDataNetworkTypeLabel(telephonyManager: TelephonyManager): String =
-        try {
+    private fun getDataNetworkTypeLabel(
+        context: Context,
+        telephonyManager: TelephonyManager,
+    ): String {
+        if (!hasReadPhoneState(context)) return "Denied"
+        return try {
             CellularMath.networkTypeToLabel(telephonyManager.dataNetworkType)
         } catch (_: SecurityException) {
             "Denied"
         }
+    }
 
-    private fun getVoiceNetworkTypeLabel(telephonyManager: TelephonyManager): String =
-        try {
+    private fun getVoiceNetworkTypeLabel(
+        context: Context,
+        telephonyManager: TelephonyManager,
+    ): String {
+        if (!hasReadPhoneState(context)) return "Denied"
+        return try {
             CellularMath.networkTypeToLabel(telephonyManager.voiceNetworkType)
         } catch (_: SecurityException) {
             "Denied"
         }
+    }
 
     private fun getDataStateLabel(telephonyManager: TelephonyManager): String =
         try {
@@ -236,16 +255,31 @@ object CellularSignalHelper {
         val array = JSONArray()
 
         try {
+            if (!hasReadPhoneState(context)) {
+                array.put(
+                    JSONObject().apply {
+                        put("error", "permission_denied: READ_PHONE_STATE")
+                        put("isRegistered", false)
+                        put("networkType", "Denied")
+                    },
+                )
+                return array.toString()
+            }
             val subManager = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
             val activeSubs = subManager.activeSubscriptionInfoList
             val defaultDataSubId = SubscriptionManager.getDefaultDataSubscriptionId()
+            val canReadCellInfo = hasFineLocation(context)
 
             if (!activeSubs.isNullOrEmpty()) {
                 val sortedSubs = activeSubs.sortedBy { it.simSlotIndex }
                 val globalCells =
-                    try {
-                        telephonyManager.allCellInfo ?: emptyList()
-                    } catch (_: SecurityException) {
+                    if (canReadCellInfo) {
+                        try {
+                            telephonyManager.allCellInfo ?: emptyList()
+                        } catch (_: SecurityException) {
+                            emptyList()
+                        }
+                    } else {
                         emptyList()
                     }
                 val usedCgis = mutableSetOf<String>()
@@ -271,9 +305,13 @@ object CellularSignalHelper {
                     val targetPlmns = setOfNotNull(servingPlmn, simPlmn)
 
                     val subCells =
-                        try {
-                            tmForSub.allCellInfo ?: emptyList()
-                        } catch (_: Exception) {
+                        if (canReadCellInfo) {
+                            try {
+                                tmForSub.allCellInfo ?: emptyList()
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        } else {
                             emptyList()
                         }
                     val combinedPool =
@@ -281,8 +319,8 @@ object CellularSignalHelper {
                             cell.isRegistered && (extractCgi(cell) == null || extractCgi(cell) !in usedCgis)
                         }
 
-                    val baseType = getDataNetworkTypeLabel(tmForSub)
-                    val voiceType = getVoiceNetworkTypeLabel(tmForSub)
+                    val baseType = getDataNetworkTypeLabel(context, tmForSub)
+                    val voiceType = getVoiceNetworkTypeLabel(context, tmForSub)
                     val dataState = getDataStateLabel(tmForSub)
                     val isRoaming =
                         try {
@@ -429,6 +467,7 @@ object CellularSignalHelper {
         val nowMs = System.currentTimeMillis()
         val neighbors = mutableListOf<JSONObject>()
 
+        if (!hasFineLocation(context)) return "[]"
         try {
             val cells = telephonyManager.allCellInfo ?: return "[]"
             for (cell in cells) {

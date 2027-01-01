@@ -107,6 +107,45 @@ object IntentCatalog {
             ),
         )
 
+    data class ComponentTarget(
+        val packageName: String,
+        val className: String,
+    )
+
+    // Best-effort exported Activity candidates for common diagnostic dial codes.
+    // Always validated via PackageManager.resolveActivity() and catches SecurityException.
+    val DIAGNOSTIC_CODE_TARGETS: Map<String, List<ComponentTarget>> =
+        mapOf(
+            "*#*#4636#*#*" to
+                listOf(
+                    ComponentTarget("com.android.phone", "com.android.phone.settings.RadioInfo"),
+                    ComponentTarget("com.android.settings", "com.android.settings.Settings\$TestingSettingsActivity"),
+                ),
+            "*#*#426#*#*" to
+                listOf(
+                    ComponentTarget("com.google.android.gms", "com.google.android.gms.gcm.GcmDiagnostics"),
+                ),
+            "*#0*#" to
+                listOf(
+                    ComponentTarget("com.sec.android.app.hwmoduletest", "com.sec.android.app.hwmoduletest.HwModuleTest"),
+                ),
+            "*#*#6484#*#*" to
+                listOf(
+                    ComponentTarget("com.miui.cit", "com.miui.cit.CitLauncherActivity"),
+                    ComponentTarget("com.longcheertel.cit", "com.longcheertel.cit.CitActivity"),
+                ),
+            "*#*#3646633#*#*" to
+                listOf(
+                    ComponentTarget("com.mediatek.engineermode", "com.mediatek.engineermode.EngineerMode"),
+                ),
+            "*#*#2846579#*#*" to
+                listOf(
+                    ComponentTarget("com.huawei.android.projectmenu", "com.huawei.android.projectmenu.ProjectMenuActivity"),
+                ),
+        )
+
+    fun candidateComponentsForCode(code: String): List<ComponentTarget> = DIAGNOSTIC_CODE_TARGETS[code.trim()] ?: emptyList()
+
     fun findById(id: String): ShortcutDef? = SHORTCUTS.firstOrNull { it.id == id }
 
     fun candidateActions(def: ShortcutDef): List<String> = listOf(def.primaryAction) + def.fallbackActions
