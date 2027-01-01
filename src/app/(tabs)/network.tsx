@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Gauge, Wifi } from "lucide-react-native";
 import {
@@ -27,9 +27,14 @@ export default function NetworkScreen() {
   const [segment, setSegment] = useState<NetworkTab>("cellular");
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const { colors, icon, spacing } = useTheme();
-  const { cellDetails, neighborCells, wifiDetails, netDetails, lastUpdatedAt } = useDashboardViewModel();
+  const { cellDetails, neighborCells, wifiDetails, netDetails, isRefreshing, handleRefresh } = useDashboardViewModel();
 
   const sims = cellDetails ?? [];
+
+  const onRefresh = useCallback(async () => {
+    await handleRefresh();
+    setNowTick(Date.now());
+  }, [handleRefresh]);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,7 +51,17 @@ export default function NetworkScreen() {
   );
 
   return (
-    <ScreenShell>
+    <ScreenShell
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.accentPrimary}
+          colors={[colors.accentPrimary]}
+          progressBackgroundColor={colors.bgSurface}
+        />
+      }
+    >
       <SegmentedControl<NetworkTab>
         accessibilityLabel="Network diagnostic sections"
         value={segment}
@@ -60,12 +75,7 @@ export default function NetworkScreen() {
       />
 
       {segment === "cellular" ? (
-        <CellularPanel
-          sims={sims}
-          neighborCells={neighborCells ?? []}
-          lastUpdatedAt={lastUpdatedAt}
-          nowTick={nowTick}
-        />
+        <CellularPanel sims={sims} neighborCells={neighborCells ?? []} nowTick={nowTick} />
       ) : null}
 
       {segment === "wifi" ? (

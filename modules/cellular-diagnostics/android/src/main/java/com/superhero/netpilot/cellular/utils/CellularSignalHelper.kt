@@ -19,11 +19,11 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 object CellularSignalHelper {
-    @Volatile
-    private var lastModemScanMs: Long = 0L
+    private val lastModemScanMsBySub = ConcurrentHashMap<Int, Long>()
     private const val MODEM_SCAN_MIN_INTERVAL_MS = 5_000L
 
     private fun hasFineLocation(context: Context): Boolean =
@@ -35,12 +35,14 @@ object CellularSignalHelper {
     fun requestModemScan(
         context: Context,
         telephonyManager: TelephonyManager,
+        subKey: Int = -1,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (!hasFineLocation(context)) return
         val now = System.currentTimeMillis()
-        if (now - lastModemScanMs < MODEM_SCAN_MIN_INTERVAL_MS) return
-        lastModemScanMs = now
+        val last = lastModemScanMsBySub[subKey] ?: 0L
+        if (now - last < MODEM_SCAN_MIN_INTERVAL_MS) return
+        lastModemScanMsBySub[subKey] = now
         try {
             telephonyManager.requestCellInfoUpdate(
                 context.mainExecutor,
@@ -286,6 +288,8 @@ object CellularSignalHelper {
 
                 for (subInfo in sortedSubs) {
                     val tmForSub = telephonyManager.createForSubscriptionId(subInfo.subscriptionId)
+                    // Request modem cell cache refresh per subscription so standby SIM 2 does not go stale.
+                    requestModemScan(context, tmForSub, subInfo.subscriptionId)
                     val mccStr =
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             subInfo.mccString
