@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { Alert, RefreshControl, Text, TouchableOpacity, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as Device from "expo-device";
 import {
@@ -21,9 +21,11 @@ import {
   PermissionCard,
   ScreenShell,
   SectionHeader,
+  SettingsShortcutCard,
   StatusBadge,
   useTheme,
 } from "../../design-system";
+import { launchRadioInfoStatus } from "../../../modules/network-intent";
 import { useDashboardViewModel } from "../../features/dashboard/useDashboardViewModel";
 import { computeUsageRatio, formatStorageGb } from "../../features/device/deviceFormatters";
 import {
@@ -222,6 +224,22 @@ export default function HomeScreen() {
 
   const handleOpenActiveLink = () => {
     router.push(wifiConnected ? "/wifi-panel" : "/network");
+  };
+
+  const handleOpenRadioInfo = () => {
+    const status = launchRadioInfoStatus();
+    if (status === "opened") return;
+    if (status === "dialer_fallback") {
+      Alert.alert(
+        "Dialer opened",
+        "Android resolved the dialer fallback instead of a direct testing activity. Complete *#*#4636#*#* manually if supported by your OEM."
+      );
+      return;
+    }
+    Alert.alert(
+      "Unavailable",
+      "This device does not expose the optional Android testing menu through ordinary app permissions."
+    );
   };
 
   return (
@@ -430,6 +448,14 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </View>
+        <SettingsShortcutCard
+          title="Radio info"
+          description="Optional Android testing menu (*#*#4636#*#*). OEM-dependent; falls back to dialer if blocked."
+          statusLabel="Best effort"
+          statusTone="neutral"
+          leadingIcon={<Radio size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
+          onPress={handleOpenRadioInfo}
+        />
       </View>
 
       <DeviceInfoCard
