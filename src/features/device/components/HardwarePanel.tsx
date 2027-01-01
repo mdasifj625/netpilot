@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { DataTable, DeviceInfoCard, EmptyState, SectionHeader, StatusBadge, useTheme } from "../../../design-system";
 import type { NativeDeviceSnapshot } from "../../../infrastructure/native/deviceDiagnostics";
 import { formatRelativeAge } from "../../../shared/result";
@@ -108,6 +108,122 @@ function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: R
   );
 }
 
+function CompactPlatformCard({
+  snapshot,
+  onCopy,
+}: {
+  snapshot: NativeDeviceSnapshot;
+  onCopy: (label: string, value: string) => void;
+}) {
+  const { colors, radius, spacing, type } = useTheme();
+
+  const rows: {
+    left: { label: string; value: string | null; unavailable?: string; mono?: boolean };
+    right: { label: string; value: string | null; unavailable?: string; mono?: boolean };
+  }[] = [
+    {
+      left: { label: "Manufacturer", value: snapshot.manufacturer },
+      right: { label: "Brand", value: snapshot.brand },
+    },
+    {
+      left: { label: "Model", value: snapshot.model, mono: true },
+      right: { label: "Device codename", value: snapshot.device, mono: true },
+    },
+    {
+      left: { label: "Product", value: snapshot.product, mono: true },
+      right: { label: "Hardware / Board", value: `${snapshot.hardware} / ${snapshot.board}`, mono: true },
+    },
+    {
+      left: { label: "SoC manufacturer", value: snapshot.socManufacturer, unavailable: "API 31+ / OEM" },
+      right: { label: "SoC model", value: snapshot.socModel, unavailable: "API 31+ / OEM", mono: true },
+    },
+  ];
+
+  const renderCell = (
+    item: { label: string; value: string | null; unavailable?: string; mono?: boolean },
+    borderRight: boolean
+  ) => {
+    const hasValue = Boolean(item.value);
+    const display = item.value ?? item.unavailable ?? "Unavailable";
+    return (
+      <TouchableOpacity
+        disabled={!hasValue}
+        activeOpacity={0.7}
+        onPress={() => item.value && onCopy(item.label, item.value)}
+        accessibilityRole={hasValue ? "button" : "text"}
+        accessibilityLabel={`${item.label}: ${display}`}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          gap: 1,
+          borderRightWidth: borderRight ? 1 : 0,
+          borderColor: colors.borderHairline,
+        }}
+      >
+        <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+          {item.label}
+        </Text>
+        <Text
+          style={[
+            type(item.mono && hasValue ? "monoValue" : "bodyMedium"),
+            { color: hasValue ? colors.textPrimary : colors.textMuted },
+          ]}
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
+          {display}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.bgSurface,
+        borderWidth: 1,
+        borderColor: colors.borderHairline,
+        borderRadius: radius.card,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderHairline,
+        }}
+      >
+        <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Platform & SoC</Text>
+        <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+          {`Reported · ${formatRelativeAge(snapshot.timestamp)}`}
+        </Text>
+      </View>
+
+      {rows.map((row, idx) => (
+        <View
+          key={row.left.label}
+          style={{
+            flexDirection: "row",
+            borderBottomWidth: idx < rows.length - 1 ? 1 : 0,
+            borderBottomColor: colors.borderHairline,
+          }}
+        >
+          {renderCell(row.left, true)}
+          {renderCell(row.right, false)}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
   const { colors, spacing, type } = useTheme();
 
@@ -130,22 +246,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
         />
       </View>
 
-      <DeviceInfoCard
-        title="Platform & SoC"
-        sourceNote="Reported"
-        timestamp={snapshot.timestamp}
-        onCopy={onCopy}
-        rows={[
-          { label: "Manufacturer", value: snapshot.manufacturer },
-          { label: "Brand", value: snapshot.brand },
-          { label: "Model", value: snapshot.model },
-          { label: "Device codename", value: snapshot.device },
-          { label: "Product", value: snapshot.product },
-          { label: "SoC manufacturer", value: snapshot.socManufacturer, unavailableReason: "Requires API 31+ / OEM" },
-          { label: "SoC model", value: snapshot.socModel, unavailableReason: "Requires API 31+ / OEM" },
-          { label: "Hardware / Board", value: `${snapshot.hardware} / ${snapshot.board}` },
-        ]}
-      />
+      <CompactPlatformCard snapshot={snapshot} onCopy={onCopy} />
 
       <View style={{ gap: spacing.sm }}>
         <View
