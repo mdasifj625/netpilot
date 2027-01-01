@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { ScrollView, Text, View, type TextStyle } from "react-native";
 import { Info } from "lucide-react-native";
 import { useTheme } from "../design-system";
+import { FONT_FAMILIES } from "../design-system/tokens";
 
 export type MarkdownBlock =
   | { type: "h1"; text: string }
@@ -172,7 +173,7 @@ export function splitIntoSections(blocks: MarkdownBlock[]): { intro: MarkdownBlo
 }
 
 function InlineText({ text, baseStyle }: { text: string; baseStyle: TextStyle }) {
-  const { colors, type } = useTheme();
+  const { colors } = useTheme();
   const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   const parts = text.split(tokenRegex).filter(Boolean);
 
@@ -181,7 +182,7 @@ function InlineText({ text, baseStyle }: { text: string; baseStyle: TextStyle })
       {parts.map((part, idx) => {
         if (part.startsWith("**") && part.endsWith("**")) {
           return (
-            <Text key={idx} style={[baseStyle, { fontWeight: "600", color: colors.textPrimary }]}>
+            <Text key={idx} style={[baseStyle, { fontFamily: FONT_FAMILIES.sansSemiBold, color: colors.textPrimary }]}>
               {part.slice(2, -2)}
             </Text>
           );
@@ -190,15 +191,14 @@ function InlineText({ text, baseStyle }: { text: string; baseStyle: TextStyle })
           return (
             <Text
               key={idx}
-              style={[
-                type("captionMono"),
-                {
-                  color: colors.accentPrimary,
-                  backgroundColor: colors.bgElevated,
-                },
-              ]}
+              style={{
+                fontFamily: FONT_FAMILIES.monoRegular,
+                fontSize: Math.max(11, (baseStyle.fontSize ?? 14) - 1.5),
+                lineHeight: baseStyle.lineHeight,
+                color: colors.accentPrimary,
+              }}
             >
-              {` ${part.slice(1, -1)} `}
+              {part.slice(1, -1)}
             </Text>
           );
         }
@@ -221,8 +221,8 @@ function InlineText({ text, baseStyle }: { text: string; baseStyle: TextStyle })
 
 export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
   const { colors, icon, radius, spacing, type } = useTheme();
-  const bodyStyle: TextStyle = { ...type("body"), color: colors.textSecondary };
-  const tableCellStyle: TextStyle = { ...type("caption"), color: colors.textSecondary };
+  const bodyStyle: TextStyle = { ...type("body"), lineHeight: 22, color: colors.textSecondary };
+  const tableCellStyle: TextStyle = { ...type("caption"), lineHeight: 17, color: colors.textSecondary };
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -308,7 +308,7 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
                         height: 5,
                         borderRadius: 999,
                         backgroundColor: colors.accentPrimary,
-                        marginTop: 7,
+                        marginTop: 9,
                       }}
                     />
                     <Text style={[bodyStyle, { flex: 1 }]}>
