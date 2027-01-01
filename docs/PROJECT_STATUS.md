@@ -121,7 +121,7 @@
 
 ## Known Limitations
 
-- Standalone legacy panels (`wifi-panel.tsx`, `speed-panel.tsx`, `motion.tsx`) still use the older dark slate NativeWind styling (will be migrated to full `unslop` matte components in Stage 4.1 / Stage 5).
+- Standalone legacy panel `motion.tsx` (GPS Speedometer) still uses the older dark slate NativeWind styling (scheduled for Stage 5 unslop). `wifi-panel.tsx` and `speed-panel.tsx` are now migrated to the matte `unslop` design system.
 - `:netpilot_wifi-analyzer:lintDebug` reported 1 `CoarseLocation` library manifest hint (host app declares both `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`).
 - `:netpilot_cellular-diagnostics:lintDebug` has `0` `MissingPermission` errors; remaining `[NewApi]` findings cover API 28/29 telephony APIs (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) under `minSdk 26`.
 - Ordinary SQLite (`netpilot.db`) uses Android OS FBE rather than app-layer SQLCipher encryption (`docs/ADR/0008-sqlcipher-keystore-evaluation.md`).
