@@ -1,28 +1,17 @@
-import { requireNativeModule } from "expo-modules-core";
-
-interface NativeWifiAnalyzer {
-  startScan(): boolean;
-  getLastScanTimestamp(): number;
-  getScanResults(): WifiScanResult[];
-  getConnectedWifiInfo(): ConnectedWifiInfo | null;
-}
-
-let WifiAnalyzer: NativeWifiAnalyzer | null = null;
-try {
-  WifiAnalyzer = requireNativeModule<NativeWifiAnalyzer>("WifiAnalyzer");
-} catch {
-  // Fallback for unsupported platforms (Web / iOS)
-}
+import { Platform } from "react-native";
+import NativeWifiAnalyzer from "./src/specs/NativeWifiAnalyzer";
 
 export interface WifiScanResult {
   ssid: string;
   bssid: string;
   level: number;
   frequency: number;
+  bandLabel?: string;
   capabilities: string;
   channel: number;
   channelWidthMhz?: number;
   wifiStandard: string;
+  timestampMs?: number;
 }
 
 export interface ConnectedWifiInfo {
@@ -30,64 +19,42 @@ export interface ConnectedWifiInfo {
   bssid: string | null;
   level: number | null;
   frequency: number | null;
+  bandLabel?: string | null;
   linkSpeed: number | null;
+  txLinkSpeedMbps?: number | null;
+  rxLinkSpeedMbps?: number | null;
+  wifiStandard?: string | null;
+  source?: string;
+  error?: string;
 }
 
+export const isNativeWifiSupported = Platform.OS === "android" && NativeWifiAnalyzer !== null;
+
 export function startScan(): boolean {
-  return WifiAnalyzer ? WifiAnalyzer.startScan() : false;
+  return isNativeWifiSupported && NativeWifiAnalyzer ? NativeWifiAnalyzer.startScan() : false;
 }
 
 export function getLastScanTimestamp(): number {
-  return WifiAnalyzer ? WifiAnalyzer.getLastScanTimestamp() : 0;
+  return isNativeWifiSupported && NativeWifiAnalyzer ? NativeWifiAnalyzer.getLastScanTimestamp() : 0;
 }
 
 export function getScanResults(): WifiScanResult[] {
-  if (WifiAnalyzer) {
-    return WifiAnalyzer.getScanResults();
+  if (!isNativeWifiSupported || !NativeWifiAnalyzer) return [];
+  try {
+    const raw = NativeWifiAnalyzer.getScanResultsJson();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as WifiScanResult[]) : [];
+  } catch {
+    return [];
   }
-  return [
-    {
-      ssid: "HomeWiFi_5G_Fast",
-      bssid: "00:11:22:33:44:55",
-      level: -45,
-      frequency: 5180,
-      capabilities: "[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]",
-      channel: 36,
-      channelWidthMhz: 80,
-      wifiStandard: "Wi-Fi 6 (11ax)",
-    },
-    {
-      ssid: "Office_Mesh_Backup",
-      bssid: "00:11:22:33:44:66",
-      level: -68,
-      frequency: 2412,
-      capabilities: "[WPA2-PSK-CCMP][ESS]",
-      channel: 1,
-      channelWidthMhz: 20,
-      wifiStandard: "Wi-Fi 4 (11n)",
-    },
-    {
-      ssid: "Public_Hotspot_Free",
-      bssid: "00:11:22:33:44:77",
-      level: -82,
-      frequency: 2437,
-      capabilities: "[ESS]",
-      channel: 6,
-      channelWidthMhz: 20,
-      wifiStandard: "Wi-Fi 5 (11ac)",
-    },
-  ];
 }
 
 export function getConnectedWifiInfo(): ConnectedWifiInfo | null {
-  if (WifiAnalyzer) {
-    return WifiAnalyzer.getConnectedWifiInfo();
+  if (!isNativeWifiSupported || !NativeWifiAnalyzer) return null;
+  try {
+    const raw = NativeWifiAnalyzer.getConnectedWifiInfoJson();
+    return JSON.parse(raw) as ConnectedWifiInfo;
+  } catch {
+    return null;
   }
-  return {
-    ssid: "HomeWiFi_5G_Fast",
-    bssid: "00:11:22:33:44:55",
-    level: -45,
-    frequency: 5180,
-    linkSpeed: 866,
-  };
 }

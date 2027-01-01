@@ -1,9 +1,14 @@
 package com.superhero.netpilot.lan
 
 import android.content.Context
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.superhero.netpilot.lan.utils.LanMath
 import com.superhero.netpilot.lan.utils.LanScannerHelper
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
@@ -13,11 +18,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-class LanScannerModule : Module() {
-    private val context: Context
-        get() = appContext.reactContext ?: throw IllegalStateException("React context not available")
-
+class LanScannerModule(
+    reactContext: ReactApplicationContext,
+) : NativeLanScannerSpec(reactContext) {
+    private val appContext: Context = reactContext.applicationContext
     private val isScanning = AtomicBoolean(false)
+    private val workExecutor: ExecutorService = Executors.newCachedThreadPool()
 
     @Volatile
     private var scanExecutor: ExecutorService? = null
@@ -56,154 +62,203 @@ class LanScannerModule : Module() {
             32400,
         )
 
-    override fun definition() =
-        ModuleDefinition {
-            Name("LanScanner")
+    override fun getName(): String = NAME
 
-            Events("onDeviceFound", "onScanProgress", "onScanFinished")
+    override fun addListener(eventName: String) {
+        // Required for NativeEventEmitter compatibility
+    }
 
-            OnDestroy {
-                isScanning.set(false)
-                scanExecutor?.shutdownNow()
-                scanExecutor = null
-            }
+    override fun removeListeners(count: Double) {
+        // Required for NativeEventEmitter compatibility
+    }
 
-            Function("getSubnetCidr") {
-                return@Function LanScannerHelper.getLocalSubnetRange(context)?.cidr
-            }
+    override fun getSubnetCidr(): String? = LanScannerHelper.getLocalSubnetRange(appContext)?.cidr
 
-            Function("startScan") {
-                if (!isScanning.compareAndSet(false, true)) return@Function false
-                startPingSweep()
-                return@Function true
-            }
+    override fun startScan(): Boolean {
+        if (!isScanning.compareAndSet(false, true)) return false
+        startPingSweep()
+        return true
+    }
 
-            Function("stopScan") {
-                isScanning.set(false)
-                scanExecutor?.shutdownNow()
-                scanExecutor = null
-                return@Function true
-            }
+    override fun stopScan(): Boolean {
+        isScanning.set(false)
+        scanExecutor?.shutdownNow()
+        scanExecutor = null
+        return true
+    }
 
-            AsyncFunction("scanDevicePorts") { ip: String, customPorts: List<Int>? ->
-                if (!LanScannerHelper.isValidIpv4(ip)) return@AsyncFunction emptyList<Int>()
-                val ports =
-                    if (!customPorts.isNullOrEmpty()) {
-                        customPorts.filter { it in 1..65535 }.distinct()
-                    } else {
-                        defaultPorts
-                    }
-                val openPorts = mutableListOf<Int>()
-                val threadPool = Executors.newFixedThreadPool(6)
-                val latch = CountDownLatch(ports.size)
-
-                try {
-                    for (port in ports) {
-                        threadPool.execute {
-                            try {
-                                Socket().use { socket ->
-                                    socket.connect(InetSocketAddress(ip, port), 650)
-                                }
-                                synchronized(openPorts) {
-                                    openPorts.add(port)
-                                }
-                            } catch (_: Exception) {
-                                // Closed or filtered
-                            } finally {
-                                latch.countDown()
+    override fun scanDevicePorts(
+        ip: String,
+        customPortsJson: String,
+        promise: Promise,
+    ) {
+        if (!LanMath.isValidIpv4(ip)) {
+            promise.resolve("[]")
+            return
+        }
+        workExecutor.execute {
+            val customPorts = parseIntArrayJson(customPortsJson)
+            val ports =
+                if (customPorts.isNotEmpty()) {
+                    customPorts.filter { it in 1..65535 }.distinct()
+                } else {
+                    defaultPorts
+                }
+            val openPorts = mutableListOf<Int>()
+            val threadPool = Executors.newFixedThreadPool(6)
+            val latch = CountDownLatch(ports.size)
+            try {
+                for (port in ports) {
+                    threadPool.execute {
+                        try {
+                            Socket().use { socket ->
+                                socket.connect(InetSocketAddress(ip, port), 650)
                             }
+                            synchronized(openPorts) { openPorts.add(port) }
+                        } catch (_: Exception) {
+                            // Closed or filtered
+                        } finally {
+                            latch.countDown()
                         }
                     }
-
-                    latch.await(20, TimeUnit.SECONDS)
-                } finally {
-                    threadPool.shutdownNow()
                 }
-                return@AsyncFunction openPorts.sorted()
+                latch.await(20, TimeUnit.SECONDS)
+                val out = JSONArray()
+                openPorts.sorted().forEach { out.put(it) }
+                promise.resolve(out.toString())
+            } catch (e: Exception) {
+                promise.reject("PORT_SCAN_ERROR", e.message, e)
+            } finally {
+                threadPool.shutdownNow()
             }
+        }
+    }
 
-            AsyncFunction("pingHost") { host: String, count: Int ->
-                val cleanCount = count.coerceIn(1, 20)
+    override fun pingHost(
+        host: String,
+        count: Double,
+        promise: Promise,
+    ) {
+        val cleanCount = count.toInt().coerceIn(1, 20)
+        workExecutor.execute {
+            try {
                 val rtts = mutableListOf<Double>()
+                var icmpReceived = 0
+                var tcpFallbackReceived = 0
                 var transmitted = 0
                 for (i in 1..cleanCount) {
                     transmitted++
                     val res = LanScannerHelper.pingOnce(host, 2)
                     if (res.reachable && res.rttMs >= 0) {
                         rtts.add(res.rttMs)
+                        icmpReceived++
                     } else {
-                        // Fallback TCP probe on port 443 for networks blocking ICMP
                         val tcpRes = LanScannerHelper.tcpPing(host, 443, 1500)
                         if (tcpRes.reachable && tcpRes.rttMs >= 0) {
                             rtts.add(tcpRes.rttMs)
+                            tcpFallbackReceived++
                         }
                     }
                     if (i < cleanCount) Thread.sleep(150)
                 }
                 val received = rtts.size
-                val lossPct = if (transmitted > 0) ((transmitted - received) * 100.0) / transmitted else 100.0
-                val min = rtts.minOrNull() ?: -1.0
-                val max = rtts.maxOrNull() ?: -1.0
-                val avg = if (rtts.isNotEmpty()) rtts.average() else -1.0
-                var jitter = 0.0
-                if (rtts.size > 1) {
-                    for (idx in 0 until rtts.size - 1) {
-                        jitter += kotlin.math.abs(rtts[idx + 1] - rtts[idx])
+                val obj =
+                    JSONObject().apply {
+                        put("host", host)
+                        put("transmitted", transmitted)
+                        put("received", received)
+                        put("icmpReceived", icmpReceived)
+                        put("tcpFallbackReceived", tcpFallbackReceived)
+                        put("lossPercent", LanMath.computeLossPercent(transmitted, received))
+                        put("icmpLossPercent", LanMath.computeLossPercent(transmitted, icmpReceived))
+                        put("minMs", rtts.minOrNull() ?: -1.0)
+                        put("avgMs", if (rtts.isNotEmpty()) rtts.average() else -1.0)
+                        put("maxMs", rtts.maxOrNull() ?: -1.0)
+                        put("jitterMs", LanMath.computeJitterMs(rtts))
+                        put("samples", JSONArray(rtts))
                     }
-                    jitter /= (rtts.size - 1)
-                }
-                return@AsyncFunction mapOf(
-                    "host" to host,
-                    "transmitted" to transmitted,
-                    "received" to received,
-                    "lossPercent" to lossPct,
-                    "minMs" to min,
-                    "avgMs" to avg,
-                    "maxMs" to max,
-                    "jitterMs" to jitter,
-                    "samples" to rtts,
-                )
-            }
-
-            AsyncFunction("benchmarkDns") { domain: String, servers: List<String> ->
-                val targetDomain = domain.trim().ifEmpty { "cloudflare.com" }
-                val results =
-                    servers.map { server ->
-                        val ms = LanScannerHelper.queryDnsLatencyMs(server, targetDomain)
-                        mapOf("server" to server, "latencyMs" to ms, "ok" to (ms >= 0))
-                    }
-                return@AsyncFunction results
-            }
-
-            AsyncFunction("runTraceroute") { host: String, maxHops: Int ->
-                val limit = maxHops.coerceIn(1, 20)
-                val hops = mutableListOf<Map<String, Any?>>()
-                for (ttl in 1..limit) {
-                    val hop = LanScannerHelper.traceHop(host, ttl, 1)
-                    hops.add(hop)
-                    if (hop["reached"] == true) break
-                }
-                return@AsyncFunction hops
-            }
-
-            Function("sendWakeOnLan") { macAddress: String ->
-                return@Function LanScannerHelper.sendWakeOnLan(macAddress)
+                promise.resolve(obj.toString())
+            } catch (e: Exception) {
+                promise.reject("PING_ERROR", e.message, e)
             }
         }
+    }
+
+    override fun benchmarkDns(
+        domain: String,
+        serversJson: String,
+        promise: Promise,
+    ) {
+        workExecutor.execute {
+            try {
+                val targetDomain = domain.trim().ifEmpty { "cloudflare.com" }
+                val servers = parseStringArrayJson(serversJson)
+                val out = JSONArray()
+                for (server in servers) {
+                    val ms = LanScannerHelper.queryDnsLatencyMs(server, targetDomain)
+                    out.put(
+                        JSONObject().apply {
+                            put("server", server)
+                            put("latencyMs", ms)
+                            put("ok", ms >= 0)
+                        },
+                    )
+                }
+                promise.resolve(out.toString())
+            } catch (e: Exception) {
+                promise.reject("DNS_BENCHMARK_ERROR", e.message, e)
+            }
+        }
+    }
+
+    override fun runTraceroute(
+        host: String,
+        maxHops: Double,
+        promise: Promise,
+    ) {
+        val limit = maxHops.toInt().coerceIn(1, 20)
+        workExecutor.execute {
+            try {
+                val out = JSONArray()
+                for (ttl in 1..limit) {
+                    val hop = LanScannerHelper.traceHop(host, ttl, 1)
+                    val obj = JSONObject()
+                    hop.forEach { (k, v) -> obj.put(k, v ?: JSONObject.NULL) }
+                    out.put(obj)
+                    if (hop["reached"] == true) break
+                }
+                promise.resolve(out.toString())
+            } catch (e: Exception) {
+                promise.reject("TRACEROUTE_ERROR", e.message, e)
+            }
+        }
+    }
+
+    override fun sendWakeOnLan(macAddress: String): Boolean = LanScannerHelper.sendWakeOnLan(macAddress)
+
+    override fun invalidate() {
+        isScanning.set(false)
+        scanExecutor?.shutdownNow()
+        scanExecutor = null
+        workExecutor.shutdownNow()
+        super.invalidate()
+    }
 
     private fun startPingSweep() {
-        val coordinator = Executors.newSingleThreadExecutor()
-        coordinator.execute {
+        workExecutor.execute {
             val threadPool = Executors.newFixedThreadPool(40)
             scanExecutor = threadPool
             val activeCount = AtomicInteger(0)
             val scannedCount = AtomicInteger(0)
 
             try {
-                val range = LanScannerHelper.getLocalSubnetRange(context)
+                val range = LanScannerHelper.getLocalSubnetRange(appContext)
                 if (range == null || range.hosts.isEmpty()) {
                     isScanning.set(false)
-                    sendEvent("onScanFinished", mapOf("devicesCount" to 0))
+                    emitEvent(
+                        "onScanFinished",
+                        Arguments.createMap().apply { putInt("devicesCount", 0) },
+                    )
                     return@execute
                 }
 
@@ -217,33 +272,74 @@ class LanScannerModule : Module() {
                             if (pingResult.reachable && isScanning.get()) {
                                 activeCount.incrementAndGet()
                                 val hostname = LanScannerHelper.getHostName(ip)
-                                sendEvent(
+                                emitEvent(
                                     "onDeviceFound",
-                                    mapOf(
-                                        "ip" to ip,
-                                        "hostname" to hostname,
-                                        "ping" to pingResult.rttMs,
-                                    ),
+                                    Arguments.createMap().apply {
+                                        putString("ip", ip)
+                                        if (hostname != null) putString("hostname", hostname) else putNull("hostname")
+                                        putDouble("ping", pingResult.rttMs)
+                                    },
                                 )
                             }
                         } finally {
                             val done = scannedCount.incrementAndGet()
-                            sendEvent("onScanProgress", mapOf("progress" to (done.toFloat() / totalHosts)))
+                            emitEvent(
+                                "onScanProgress",
+                                Arguments.createMap().apply { putDouble("progress", done.toDouble() / totalHosts) },
+                            )
                         }
                     }
                 }
 
                 threadPool.shutdown()
                 threadPool.awaitTermination(35, TimeUnit.SECONDS)
-                sendEvent("onScanFinished", mapOf("devicesCount" to activeCount.get()))
+                emitEvent(
+                    "onScanFinished",
+                    Arguments.createMap().apply { putInt("devicesCount", activeCount.get()) },
+                )
             } catch (_: Exception) {
-                sendEvent("onScanFinished", mapOf("devicesCount" to activeCount.get()))
+                emitEvent(
+                    "onScanFinished",
+                    Arguments.createMap().apply { putInt("devicesCount", activeCount.get()) },
+                )
             } finally {
                 threadPool.shutdownNow()
                 scanExecutor = null
                 isScanning.set(false)
-                coordinator.shutdown()
             }
         }
+    }
+
+    private fun emitEvent(
+        name: String,
+        params: Any,
+    ) {
+        try {
+            reactApplicationContext
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                .emit(name, params)
+        } catch (_: Exception) {
+            // JS bridge tearing down
+        }
+    }
+
+    private fun parseIntArrayJson(raw: String): List<Int> =
+        try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optInt(it, -1).takeIf { v -> v > 0 } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    private fun parseStringArrayJson(raw: String): List<String> =
+        try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    companion object {
+        const val NAME = "NetPilotLanScanner"
     }
 }

@@ -1,0 +1,9 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "History"
+- assertVisible: "Report"
+- assertVisible: "JSON"
+- assertVisible: "CSV"
+- tapOn: "CSV"
+- tapOn: "JSON"

@@ -1,0 +1,16 @@
+{
+  "name": "@netpilot/sensor-lab",
+  "version": "2.0.0",
+  "description": "Pure React Native TurboModule for Android SensorManager catalog and lifecycle-safe live sensor readings.",
+  "main": "index.ts",
+  "react-native": "index.ts",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "NetPilotSensorLabSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.superhero.netpilot.sensors"
+    }
+  }
+}

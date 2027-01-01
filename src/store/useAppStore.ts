@@ -3,8 +3,10 @@ import { persist, StateStorage, createJSONStorage } from "zustand/middleware";
 import { Platform } from "react-native";
 import { createMMKV } from "react-native-mmkv";
 import type { MotionMode, SpeedUnit } from "../utils/motionMath";
+import type { ThemePreference } from "../design-system";
+import type { RetentionDays } from "../infrastructure/database/retention";
 
-export type { MotionMode, SpeedUnit };
+export type { MotionMode, SpeedUnit, ThemePreference, RetentionDays };
 
 class WebMMKV {
   private memoryStore: Record<string, string> = {};
@@ -46,7 +48,18 @@ const zustandStorage: StateStorage = {
   },
 };
 
+export interface ReportRedactionDefaults {
+  ssid: boolean;
+  bssid: boolean;
+  publicIp: boolean;
+  cellId: boolean;
+  gps: boolean;
+}
+
 export interface AppSettings {
+  themePreference: ThemePreference;
+  retentionDays: RetentionDays;
+  reportRedactionDefaults: ReportRedactionDefaults;
   pollingIntervalMs: number;
   enableHaptics: boolean;
   enableIspLookup: boolean;
@@ -69,6 +82,15 @@ interface AppStore {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  themePreference: "dark",
+  retentionDays: 30,
+  reportRedactionDefaults: {
+    ssid: true,
+    bssid: true,
+    publicIp: true,
+    cellId: true,
+    gps: true,
+  },
   pollingIntervalMs: 5000,
   enableHaptics: true,
   enableIspLookup: false,
@@ -104,6 +126,10 @@ export const useAppStore = create<AppStore>()(
           settings: {
             ...DEFAULT_SETTINGS,
             ...(persisted?.settings ?? {}),
+            reportRedactionDefaults: {
+              ...DEFAULT_SETTINGS.reportRedactionDefaults,
+              ...(persisted?.settings?.reportRedactionDefaults ?? {}),
+            },
           },
         };
       },

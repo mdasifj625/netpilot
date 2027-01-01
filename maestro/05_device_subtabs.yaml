@@ -1,0 +1,9 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Device"
+- assertVisible: "Hardware"
+- tapOn: "Battery"
+- tapOn: "System"
+- tapOn: "Sensors"
+- tapOn: "Hardware"

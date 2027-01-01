@@ -1,0 +1,16 @@
+{
+  "name": "@netpilot/network-monitor",
+  "version": "2.0.0",
+  "description": "Pure React Native TurboModule for lifecycle-safe event-driven ConnectivityManager.NetworkCallback monitoring.",
+  "main": "index.ts",
+  "react-native": "index.ts",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "NetPilotNetworkMonitorSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.superhero.netpilot.monitor"
+    }
+  }
+}

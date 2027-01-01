@@ -1,124 +1,108 @@
 import React from "react";
-import { Tabs, Link } from "expo-router";
-import { Platform, View, Text, TouchableOpacity } from "react-native";
+import { Link, Tabs } from "expo-router";
+import { Platform, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LayoutDashboard, Wifi, Gauge, Navigation, Info, Settings } from "lucide-react-native";
-import { AppBackground } from "../../components/AppBackground";
+import { Activity, Clock, Cpu, Home, Settings, Wrench } from "lucide-react-native";
+import { useTheme } from "../../design-system";
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { colors, icon, layout, type } = useTheme();
+
+  const bottomPad = Platform.OS === "ios" ? Math.max(insets.bottom, 20) : Math.max(insets.bottom, 8);
+
   return (
-    <View style={{ flex: 1 }}>
-      <AppBackground />
-      <Tabs
-        screenOptions={{
-          sceneStyle: { backgroundColor: "transparent" },
-          tabBarActiveTintColor: "#0ea5e9",
-          tabBarInactiveTintColor: "#64748b",
-          tabBarStyle: {
-            backgroundColor: "rgba(5, 11, 24, 0.96)",
-            borderTopWidth: 1,
-            borderTopColor: "rgba(148, 163, 184, 0.14)",
-            paddingTop: 8,
-            paddingBottom: Platform.OS === "ios" ? Math.max(insets.bottom, 24) : Math.max(insets.bottom, 12),
-            height: Platform.OS === "ios" ? 64 + Math.max(insets.bottom, 24) : 60 + Math.max(insets.bottom, 12),
-          },
-          tabBarLabelStyle: {
-            fontSize: 10,
-            fontWeight: "900",
-            marginBottom: 4,
-            textTransform: "uppercase",
-            letterSpacing: 0.5,
-          },
-          tabBarIconStyle: {
-            marginTop: 4,
-          },
-          headerStyle: {
-            backgroundColor: "rgba(5, 11, 24, 0.86)",
-            borderBottomWidth: 1,
-            borderBottomColor: "rgba(148, 163, 184, 0.12)",
-            elevation: 0,
-            shadowOpacity: 0,
-          },
-          headerTintColor: "#f8fafc",
-          headerTitleStyle: {
-            fontWeight: "bold",
-            fontSize: 18,
-          },
-          headerRight: () => (
-            <View className="flex-row items-center mr-2">
-              <Link href="/settings" asChild>
-                <TouchableOpacity style={{ padding: 8 }} accessibilityLabel="Settings">
-                  <Settings size={20} color="#94a3b8" />
-                </TouchableOpacity>
-              </Link>
-              <Link href="/about" asChild>
-                <TouchableOpacity style={{ padding: 8 }} accessibilityLabel="About NetPilot">
-                  <Info size={20} color="#94a3b8" />
-                </TouchableOpacity>
-              </Link>
-            </View>
-          ),
+    <Tabs
+      screenOptions={{
+        sceneStyle: { backgroundColor: colors.bgCanvas },
+        tabBarActiveTintColor: colors.accentPrimary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: {
+          backgroundColor: colors.bgSurface,
+          borderTopWidth: 1,
+          borderTopColor: colors.borderHairline,
+          paddingTop: 6,
+          paddingBottom: bottomPad,
+          height: layout.tabBarHeight + bottomPad,
+          elevation: 0,
+        },
+        tabBarLabelStyle: {
+          ...type("caption"),
+          fontWeight: "500",
+          marginTop: 2,
+        },
+        headerStyle: {
+          backgroundColor: colors.bgSurface,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderHairline,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
+        headerTintColor: colors.textPrimary,
+        headerTitleStyle: {
+          ...type("screenTitle"),
+          color: colors.textPrimary,
+        },
+        headerRight: () => (
+          <View style={{ flexDirection: "row", alignItems: "center", marginRight: 8 }}>
+            <Link href="/settings" asChild>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Open settings"
+                style={{
+                  minWidth: layout.touchTargetMin,
+                  minHeight: layout.touchTargetMin,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Settings size={icon.nav} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
+              </TouchableOpacity>
+            </Link>
+          </View>
+        ),
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: "NetPilot",
+          tabBarLabel: "Home",
+          tabBarIcon: ({ color }) => <Home size={icon.nav} color={color} strokeWidth={icon.strokeWidth} />,
         }}
-      >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: "Dashboard",
-            tabBarLabel: "Dashboard",
-            headerTitle: () => (
-              <View>
-                <Text className="text-slate-50 font-bold text-lg">NetPilot Dashboard</Text>
-                <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
-                  Real-time telemetry
-                </Text>
-              </View>
-            ),
-            tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="wifi"
-          options={{
-            title: "WiFi Analyzer",
-            tabBarLabel: "WiFi",
-            headerTitle: () => (
-              <View>
-                <Text className="text-slate-50 font-bold text-lg">WiFi Analyzer</Text>
-                <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
-                  Spectrum & LAN discovery
-                </Text>
-              </View>
-            ),
-            tabBarIcon: ({ color, size }) => <Wifi size={size} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="speed"
-          options={{
-            title: "Net Speed",
-            tabBarLabel: "Net Speed",
-            headerTitle: () => (
-              <View>
-                <Text className="text-slate-50 font-bold text-lg">Net Speed Test</Text>
-                <Text className="text-slate-400 text-[10px] uppercase tracking-wider font-bold">
-                  Throughput & bufferbloat
-                </Text>
-              </View>
-            ),
-            tabBarIcon: ({ color, size }) => <Gauge size={size} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="motion"
-          options={{
-            title: "GPS Speedometer",
-            tabBarLabel: "Motion",
-            headerShown: false,
-            tabBarIcon: ({ color, size }) => <Navigation size={size} color={color} />,
-          }}
-        />
-      </Tabs>
-    </View>
+      />
+      <Tabs.Screen
+        name="network"
+        options={{
+          title: "Network",
+          tabBarLabel: "Network",
+          tabBarIcon: ({ color }) => <Activity size={icon.nav} color={color} strokeWidth={icon.strokeWidth} />,
+        }}
+      />
+      <Tabs.Screen
+        name="device"
+        options={{
+          title: "Device",
+          tabBarLabel: "Device",
+          tabBarIcon: ({ color }) => <Cpu size={icon.nav} color={color} strokeWidth={icon.strokeWidth} />,
+        }}
+      />
+      <Tabs.Screen
+        name="tools"
+        options={{
+          title: "Tools",
+          tabBarLabel: "Tools",
+          tabBarIcon: ({ color }) => <Wrench size={icon.nav} color={color} strokeWidth={icon.strokeWidth} />,
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: "History",
+          tabBarLabel: "History",
+          tabBarIcon: ({ color }) => <Clock size={icon.nav} color={color} strokeWidth={icon.strokeWidth} />,
+        }}
+      />
+    </Tabs>
   );
 }

@@ -1,186 +1,99 @@
-# NetPilot Architecture & Native Modules
+# NetPilot Architecture (`v2.0.0`)
 
-NetPilot uses a layered **MVVM (Model-View-ViewModel)** frontend backed by **5 autolinked local Kotlin Expo Modules**, **Zustand + MMKV** settings, and **SQLite + Drizzle ORM** historical storage.
+NetPilot (`com.superhero.netpilot`) is a local-only, ad-free Android device and network diagnostics suite built on an **Expo SDK 58 prebuild shell** (`expo-router`, `expo-sqlite`, `expo-location`, config plugins) with **8 pure React Native Kotlin TurboModules via Codegen**.
 
----
-
-## High-Level Data Flow
-
-```mermaid
-flowchart TB
-    subgraph UI["Presentation Layer (src/app/ & src/features/*/components/)"]
-        Dash["Dashboard (index.tsx)"]
-        Wifi["WiFi & LAN (wifi.tsx)"]
-        Speed["Net Speed Test (speed.tsx)"]
-        Motion["GPS Speedometer (motion.tsx)"]
-        Tools["Network Tools (tools.tsx)"]
-        Modals["Settings, About & Manual Modals"]
-    end
-
-    subgraph VM["ViewModels & Context"]
-        DashVM["useDashboardViewModel"]
-        WifiVM["useWifiViewModel"]
-        SpeedVM["useSpeedViewModel"]
-        MotionVM["useMotionViewModel"]
-        Perms["AppPermissionsProvider"]
-    end
-
-    subgraph Data["Local Persistence & Pure Logic"]
-        Store["useAppStore (Zustand + MMKV)"]
-        DB["SQLite (netpilot.db) + Drizzle ORM"]
-        Math["networkMath.ts & macVendors.ts"]
-        Manual["docs/USER_MANUAL.md → userManual.ts"]
-    end
-
-    subgraph Native["Native Android Modules (modules/*/android/)"]
-        CellMod["CellularDiagnostics"]
-        WifiMod["WifiAnalyzer"]
-        LanMod["LanScanner"]
-        SpeedMod["NetworkSpeed"]
-        IntentMod["NetworkIntent"]
-    end
-
-    Dash --> DashVM
-    Wifi --> WifiVM
-    Speed --> SpeedVM
-    Motion --> MotionVM
-    Tools --> LanMod
-    Tools --> CellMod
-    Modals --> Store
-    Modals --> DB
-    Modals --> Manual
-
-    DashVM --> Perms
-    WifiVM --> Perms
-    DashVM --> Math
-    WifiVM --> Math
-    SpeedVM --> Math
-
-    DashVM --> CellMod
-    DashVM --> WifiMod
-    DashVM --> LanMod
-    DashVM --> IntentMod
-    WifiVM --> WifiMod
-    WifiVM --> LanMod
-    SpeedVM --> SpeedMod
-    SpeedVM --> DB
-    SpeedVM --> Store
-    MotionVM --> DB
-    MotionVM --> Store
-```
+Decision records live in [`docs/ADR/`](ADR/).
 
 ---
 
-## Directory Layout
+## 1. Repository Layering
 
 ```text
-netpilot/
-├── README.md                      # Project hub linking to all docs/
-├── app.json                       # Expo config (dark mode, plugins, minimal permissions)
-├── package.json                   # JS deps & scripts
-├── tsconfig.json                  # Strict TypeScript config
-├── eslint.config.js               # Flat ESLint config
-├── scripts/
-│   └── sync-manual.mjs            # Syncs docs/USER_MANUAL.md → src/content/userManual.ts
-├── plugins/                       # Expo Config Plugins applied during prebuild
-│   ├── withAbiSplits.js           # arm64-v8a, armeabi-v7a & universal APK splits
-│   ├── withAndroidDisableLint.js  # Disables slow Gradle lint tasks
-│   ├── withAndroidSecurity.js     # Disables backup & cleartext HTTP traffic
-│   └── withAndroidSigning.js      # Release signing from CI env vars
-├── modules/                       # Autolinked local Kotlin Expo Modules
-│   ├── cellular-diagnostics/      # Dual-SIM RF, bands, neighbors, IP & TrafficStats
-│   ├── wifi-analyzer/             # Wi-Fi scan results, standards & channel widths
-│   ├── lan-scanner/               # CIDR sweep, ports, ping, DNS, trace & WoL
-│   ├── network-speed/             # OkHttp multi-stream throughput & bufferbloat
-│   └── network-intent/            # System settings, OEM RadioInfo & clipboard
-├── src/
-│   ├── app/                       # Expo Router screens (4 tabs + 4 modals)
-│   ├── components/                # AppBackground, ErrorBoundary, MarkdownViewer
-│   ├── content/                   # Generated userManual.ts (from docs/USER_MANUAL.md)
-│   ├── database/                  # schema.ts, db.ts (migrations), speedHistoryRepo.ts, motionTripsRepo.ts
-│   ├── features/                  # dashboard/, wifi/, speed/, motion/ ViewModels & components
-│   ├── hooks/                     # Shared AppPermissionsProvider context
-│   ├── store/                     # Zustand + MMKV persistent settings
-│   └── utils/                     # Pure helpers (networkMath, macVendors) & __tests__/
-└── docs/                          # All project documentation (ALL_CAPS)
+src/
+├── app/                     # Thin Expo Router routes (5 tabs + stack/modal screens)
+├── design-system/           # Tokens, ThemeProvider (Dark/AMOLED/Light), 14+ components
+├── features/                # Feature ViewModels, math, and panels
+│   ├── cellular/            # Dual-SIM cards, formatters, neighbor cells
+│   ├── dashboard/           # Home telemetry snapshot & link cards
+│   ├── dev-tools/           # 20 isolated offline developer utilities
+│   ├── device/              # Hardware, Battery, System panels & ViewModel
+│   ├── history/             # Diagnostic Report Builder (JSON / CSV / HTML)
+│   ├── motion/              # GPS Speedometer, Reanimated MotionGauge, background tracker
+│   ├── sensors/             # Sensor Lab UI (11 featured + full catalog)
+│   ├── speed/               # Speed test ViewModel & history charts
+│   └── wifi/                # Wi-Fi analyzer ViewModel
+├── infrastructure/
+│   ├── database/            # netpilot.db, migrations, retention, restoreValidator
+│   ├── monitoring/          # Event-driven monitoringCoordinator
+│   └── native/              # Typed zero-mock TurboModule wrappers (NativeResult<T>)
+├── content/                 # Auto-synced userManual.ts (via yarn docs:sync)
+└── utils/                   # Pure math, MAC vendors, formatters + node:test suites
+modules/                     # 8 pure Kotlin TurboModules (Codegen, zero expo-modules-core)
+plugins/                     # Expo config plugins (security, signing, debug variant, ABI splits)
 ```
 
 ---
 
-## State, Persistence & Animations
+## 2. Pure Kotlin TurboModules (8/8 Active)
 
-### Preferences (`src/store/useAppStore.ts`)
-Zustand persisted via **MMKV** (`netpilot-settings`; `localStorage` fallback on web), with a `merge` handler so upgraded installs always inherit `DEFAULT_SETTINGS` for newly added keys:
+All local native modules use React Native Codegen (`src/specs/Native*.ts` + `BaseReactPackage`). There are **zero** remaining `expo-modules-core` local dependencies.
 
-| Key | Default | Purpose |
-| --- | --- | --- |
-| `pollingIntervalMs` | `5000` | Refresh cadence (`2000` / `5000` / `10000` / `30000`) |
-| `enableHaptics` | `true` | Speed test milestone vibrations |
-| `enableIspLookup` | `false` | Opt-in public IP/ISP lookup (`api.ipify.org`, `ipwho.is`) |
-| `customPingTarget` | `"1.1.1.1"` | Dashboard ping target |
-| `selectedServerId` | `"cloudflare-auto"` | `"cloudflare-auto"` or `"custom"` |
-| `customDownloadUrl` | `""` | Optional custom download endpoint |
-| `customUploadUrl` | `""` | Optional custom upload endpoint |
-| `isMultiConnection` | `true` | Multi-stream vs single-stream speed test |
-| `speedUnit` | `"kmh"` | GPS speedometer unit (`"kmh"` / `"mph"` / `"ms"`) |
-| `defaultMotionMode` | `"cycle"` | Default GPS profile (`"run"` / `"cycle"` / `"bike"` / `"car"` / `"train"`) |
-| `motionAutoPause` | `true` | Pause moving time/avg when stopped |
-| `motionKeepAwake` | `true` | Keep screen awake while on Motion tab / HUD |
-| `motionBackgroundTracking` | `true` | Use foreground service for screen-off GPS recording |
-
-### Speed History & GPS Trips (`src/database/`)
-SQLite (`netpilot.db`) stores two isolated tables:
-- `network_history` — Speed tests with idempotent `ALTER TABLE` migrations (`jitter`, `loaded_down_ping`, `loaded_up_ping`, `server`, `isp`, `band`, `is_multi`), SQL-backed pagination, and CSV export in `speedHistoryRepo.ts`.
-- `motion_trips` — GPS speedometer trips (`mode`, `started_at`, `ended_at`, `duration_ms`, `moving_ms`, `distance_m`, `avg_speed_mps`, `max_speed_mps`, `elevation_gain_m`, `points_count`, downsampled `route_json`), pagination, CSV summary export, and GPX track export in `motionTripsRepo.ts`.
-
-### Background GPS Tracking (`src/features/motion/motionTrackerService.ts`)
-Defines `NETPILOT_MOTION_GPS_TASK` via `expo-task-manager` at app boot and coordinates a single active GPS stream (either foreground `Location.watchPositionAsync` or Android foreground-service `Location.startLocationUpdatesAsync` when background location is granted), persisting active session state in MMKV.
-
-### Animations & UI Safety
-- `Speedometer.tsx` (Net Speed) uses a **Cyber Telemetry** style on a fixed non-linear scale (`0–1000 Mbps`) with dual-layer glowing neon arc, dashed telemetry rings, and cyan/indigo/magenta blade needle driven by Reanimated `withSpring`.
-- `MotionGauge.tsx` (GPS Speedometer) uses a distinct **Motorsport Cockpit Cluster** style with machined bezel, 36 rim compass ticks, segmented LED active arc, redline zone highlight, counterweight needle, and mode-specific palettes (`run`, `cycle`, `bike`, `car`, `train`).
-- `AppBackground.tsx` renders a layered midnight blueprint dot-matrix & diagonal grid with two breathing ambient mesh orbs on the Reanimated UI thread (`useAnimatedStyle`).
-- Card stagger and metric pulses use RN `Animated` with `useNativeDriver: true` and explicit `.stop()` cleanup.
-- `ErrorBoundary.tsx` wraps the root navigation stack.
+| Module | TurboModule Name | Package | Key Android APIs & Highlights | Unit Tests & Lint |
+| --- | --- | --- | --- | --- |
+| `modules/network-intent` | `NetPilotNetworkIntent` | `com.superhero.netpilot.intent` | Standard `android.settings.*` via `resolveActivity()`, `<queries>`, `launchDiagnosticCode()` (best-effort dialer prefill fallback), clipboard | `IntentCatalogTest` (4/4) |
+| `modules/device-diagnostics` | `NetPilotDeviceDiagnostics` | `com.superhero.netpilot.device` | `Build`/`SOC_MODEL` (API 31+), `ActivityManager.MemoryInfo`, `StatFs`, `Display`, `CameraManager` (no CAMERA perm), `PowerManager.currentThermalStatus` (API 29+), Widevine `MediaDrm`, `BatteryManager` (`EXTRA_CYCLE_COUNT` API 34+), read-only CPU freqs (`null` if SELinux blocks) | `DeviceMetricsMathTest` (3/3) |
+| `modules/cellular-diagnostics` | `NetPilotCellularDiagnostics` | `com.superhero.netpilot.cellular` | `TelephonyManager`, `SubscriptionManager`, `TelephonyCallback` (API 31+) / `PhoneStateListener` (API 26–30), LTE↔NR fallback guard, `n78`/`n77` fix, NR `SS-*`/`CSI-*`, LTE `CQI`/`TA`/`bandwidth`, `CellInfoCdma`, `cellTimestampMs`/`isStale` | `CellularMathTest` (6/6) · `0` `MissingPermission` |
+| `modules/wifi-analyzer` | `NetPilotWifiAnalyzer` | `com.superhero.netpilot.wifi` | API 31+ `ConnectivityManager` `TransportInfo` (fallback `WifiManager.connectionInfo`), 2.4/5/6 GHz channels & widths incl. 320 MHz, Wi-Fi 4–7 labels, TX/RX speeds | `WifiMathTest` (4/4) · 1 `CoarseLocation` library hint |
+| `modules/lan-scanner` | `NetPilotLanScanner` | `com.superhero.netpilot.lan` | Strict IPv4 validation, CIDR sweep, port scanner, **ICMP vs TCP fallback separation** (`icmpReceived`/`tcpFallbackReceived`), DNS benchmark, traceroute, Wake-on-LAN | `LanMathTest` (5/5) · Lint clean |
+| `modules/network-speed` | `NetPilotNetworkSpeed` | `com.superhero.netpilot.speed` | OkHttp HTTPS-only multi-stream tests, **8 s / 250 MB phase caps**, **32 KB / 16 KB** buffers, Cloudflare-scoped headers, idle & loaded HTTP HEAD ping/jitter | `SpeedMathTest` (4/4) · 2 minor warnings |
+| `modules/sensor-lab` | `NetPilotSensorLab` | `com.superhero.netpilot.sensors` | All `SensorManager` sensors, 11 featured flagged, dedicated `HandlerThread` throttled to **~10 Hz**, clean `unregisterListener` on stop/invalidate | `SensorMathTest` (4/4) · Lint clean |
+| `modules/network-monitor` | `NetPilotNetworkMonitor` | `com.superhero.netpilot.monitor` | Event-driven `ConnectivityManager.NetworkCallback`, VPN combo classification, bounded ring buffer (`MonitorEventMath`), `onNetworkTransition` events, clean unregister | `MonitorEventMathTest` (2/2) · Lint clean |
 
 ---
 
-## Native Kotlin Modules Reference
+## 3. Database Architecture (`netpilot.db`)
 
-All modules live under `modules/<name>/` and expose strict `NativeModule<Events>` TypeScript wrappers.
+Managed via `src/infrastructure/database/` using `expo-sqlite` + Drizzle ORM with `PRAGMA foreign_keys = ON` and `PRAGMA journal_mode = WAL`. Versioned via **`PRAGMA user_version`** inside transactions (`BEGIN`/`COMMIT`).
 
-### 1. `cellular-diagnostics` (`CellularDiagnostics`)
-- **`getCellularDetails(): CellularDiagnosticsData[]`** — Per-SIM radio metrics, `radioTech` (`LTE`/`NR`/`WCDMA`/`GSM`), `isDefaultDataSim`, `isNrNsa`, band (LTE B1–B71 / NR n1–n261), EARFCN/NRARFCN, PCI, TAC/LAC, CID/NCI, CGI. Modem scans are throttled to min 5s.
-- **`getNeighborCells(): NeighborCellData[]`** — Up to 12 non-registered neighboring LTE/NR cells sorted by RSRP.
-- **`getNetworkDetails(): NetworkDetailsData | null`** — IPv4/IPv6, CIDR prefix, gateway, DNS, interface, `vpnActive`, `isMetered`, `activeTransport`, `supportedAbi` (`Build.SUPPORTED_ABIS`), and `TrafficStats` counters.
+### Tables (14 Total)
+`schema_migrations`, `device_profile`, `monitoring_sessions`, `network_snapshots`, `cell_snapshots`, `wifi_snapshots`, `speed_test_results`, `network_events`, `sensor_readings`, `battery_samples`, `app_settings`, `diagnostic_reports`, `adb_imports`, `motion_trips`.
 
-### 2. `wifi-analyzer` (`WifiAnalyzer`)
-- **`startScan(): boolean`** — Calls `WifiManager.startScan()`; returns `false` when throttled by Android.
-- **`getLastScanTimestamp(): number`** — Epoch ms of last accepted scan request.
-- **`getScanResults(): WifiScanResult[]`** — SSID, BSSID, RSSI, frequency, capabilities, channel (2.4 / 5 / 6 GHz), `channelWidthMhz`, and Wi-Fi standard (`4/5/6/6E/7`).
-- **`getConnectedWifiInfo(): ConnectedWifiInfo | null`** — Active SSID, BSSID, RSSI, frequency, and link speed (Mbps).
-
-### 3. `lan-scanner` (`LanScanner`)
-- **`getSubnetCidr(): string | null`** — Active IPv4 CIDR (e.g. `192.168.1.0/24`).
-- **`startScan(): boolean` / `stopScan(): boolean`** — Thread-safe (`AtomicBoolean`/`AtomicInteger`) 40-thread ping sweep using regex-validated `ProcessBuilder("ping", ...)` with bounded `waitFor` timeouts (capped at 1,022 hosts). Cleans up active scans and executors in `OnDestroy`. Emits `onDeviceFound`, `onScanProgress`, `onScanFinished`.
-- **`scanDevicePorts(ip, customPorts?): Promise<number[]>`** — Probes 30 common ports (or custom `1–65535`).
-- **`pingHost(host, count): Promise<PingHostResult>`** — ICMP probes with TCP `443` fallback; returns loss %, min/avg/max, jitter, and samples.
-- **`benchmarkDns(domain, servers): Promise<DnsBenchmarkResult[]>`** — Raw UDP port-53 A-record RTT benchmark.
-- **`runTraceroute(host, maxHops): Promise<TracerouteHop[]>`** — Hop-by-hop TTL sweep (`1–20`).
-- **`sendWakeOnLan(macAddress): boolean`** — Broadcasts a 102-byte UDP magic packet on port 9.
-
-### 4. `network-speed` (`NetworkSpeed`)
-- **`startSpeedTest(downloadUrl, uploadUrl, isMulti): boolean`** — Validates `https://` URLs via OkHttp `toHttpUrlOrNull()`, then runs warm-up + 6 ping probes → multi-stream download (`6/4/1` threads, 8s) → multi-stream upload (`4/2/1` threads, 500 ms warm-up + 8s) with concurrent loaded-latency probes. Cloudflare `Origin`/`Referer` headers apply **only** to `speed.cloudflare.com` and `*.cloudflare.com` hosts.
-- **`stopSpeedTest(): boolean`** — Flips `AtomicBoolean` and cancels every active OkHttp `Call` (also triggered in `OnDestroy` along with `executor.shutdownNow()`).
-- **Events:** `onPingProgress`, `onPingFinished`, `onSpeedTestProgress`, `onSpeedTestFinished`, `onLoadedLatency`, `onSpeedTestError`.
-
-### 5. `network-intent` (`NetworkIntent`)
-- **`launchRadioInfoStatus(): "opened" | "dialer_fallback" | "failed"`** — Tries Samsung, AOSP, ColorOS/Realme, and MediaTek hidden radio activities, with dialer prefill fallback (`*#*#4636#*#*`).
-- **`launchMobileNetworkSettings(): boolean`** — Tries operator, data roaming, wireless, then general settings.
-- **`copyToClipboard(text): boolean`** — Copies via Android `ClipboardManager` (`navigator.clipboard` on web).
+### Retention, Integrity & Restore
+- **Retention options:** `7` / **`30` (default)** / `90` / `180` days / `Indefinite`.
+- Auto-cleanup prunes time-series tables only; **`diagnostic_reports` and `app_settings` are NEVER auto-deleted.**
+- **Integrity:** `PRAGMA integrity_check` exposed in Settings/Privacy.
+- **Restore validator:** Zod-validated JSON backups capped at **10 MB**, written in a single transaction.
+- **Encryption honesty:** Ordinary SQLite relies on Android OS File-Based Encryption (FBE), **not** app-layer SQLCipher ([ADR-0008](ADR/0008-sqlcipher-keystore-evaluation.md)).
 
 ---
 
-## Single-Source In-App User Manual
+## 4. Speed Test Policy
 
-`docs/USER_MANUAL.md` is bundled directly into the app via `scripts/sync-manual.mjs`, which writes `src/content/userManual.ts`. Run `yarn sync:manual` whenever you edit `docs/USER_MANUAL.md` (verified in CI via `yarn verify` / `yarn sync:manual:check`).
+- **Default endpoint:** Cloudflare Edge (`speed.cloudflare.com`) over **HTTPS only**. `Referer`/`Origin` headers are attached only when host matches Cloudflare. Custom HTTPS endpoints configurable in **Settings → Speed test server**.
+- **Safety caps:** **8 s** max per phase · **250 MB** max per phase (**500 MB** max combined) · **32 KB** read / **16 KB** write streaming buffers · 1 stream (single) or 4–6 (Wi-Fi) / 2–4 (cellular).
+- **Honest separation:** Speed test reports **HTTP HEAD** latency/jitter and loaded bufferbloat; LAN/dashboard ping separately reports ICMP vs TCP fallback so ICMP packet loss is never conflated with HTTP failures.
+
+---
+
+## 5. Monitoring & Performance
+
+- **Event-driven monitoring:** `NetPilotNetworkMonitor` listens via `registerDefaultNetworkCallback()` while the app is active (zero polling loop). Persistent `WorkManager` / opt-in foreground monitoring is not yet enabled in `v2.0.0`.
+- **UI thread safety:** All telephony, Wi-Fi, LAN, speed, sensor (~10 Hz `HandlerThread`), and DB writes execute off the main thread.
+- **Gauge animation:** `SignalGauge` uses `requestAnimationFrame` exponential damping that stops immediately on convergence (`0%` idle CPU); `MotionGauge` uses GPU-accelerated `react-native-reanimated` `withSpring`.
+- **Import caps:** DB restore **10 MB**, ADB `dumpsys` import **100 KB**.
+
+---
+
+## 6. Android Compatibility Matrix (`minSdk 26` – `targetSdk 37`)
+
+| Feature / API | API 26–28 | API 29–30 | API 31–33 | API 34–37 |
+| --- | --- | --- | --- | --- |
+| Cellular listener | `PhoneStateListener` | `PhoneStateListener` | `TelephonyCallback` | `TelephonyCallback` |
+| 5G NR (`CellInfoNr`) | Unavailable | If hardware exposes | Supported | Supported |
+| Connected `WifiInfo` | `WifiManager.connectionInfo` | `WifiManager.connectionInfo` | `ConnectivityManager` `TransportInfo` | `ConnectivityManager` `TransportInfo` |
+| SoC model / vendor | Unavailable | Unavailable | `Build.SOC_MODEL` / `SOC_MANUFACTURER` | Supported |
+| Thermal status | Unavailable | `currentThermalStatus` | Supported | Supported |
+| Battery cycle count | Unavailable | Unavailable | Unavailable | `EXTRA_CYCLE_COUNT` (OEM-dependent) |
+| Intent visibility | Unrestricted | Unrestricted | Restricted to `<queries>` | Restricted to `<queries>` |
+
+**OEM / SELinux caveats:** Real-time CPU% is unavailable where SELinux restricts `/proc/stat`; OEMs often block direct `SECRET_CODE` dial-code launches (NetPilot falls back to `ACTION_DIAL` prefill); standby SIM 2 freshness depends on modem throttling (`cellTimestampMs` + `isStale` displayed honestly).

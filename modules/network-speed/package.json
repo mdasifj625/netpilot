@@ -1,0 +1,16 @@
+{
+  "name": "@netpilot/network-speed",
+  "version": "2.0.0",
+  "description": "Pure React Native TurboModule for bounded HTTPS multi-stream throughput, jitter, and loaded latency testing.",
+  "main": "index.ts",
+  "react-native": "index.ts",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "NetPilotNetworkSpeedSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.superhero.netpilot.speed"
+    }
+  }
+}

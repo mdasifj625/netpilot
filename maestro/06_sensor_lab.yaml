@@ -1,0 +1,8 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Device"
+- tapOn: "Sensors"
+- assertVisible: "Featured"
+- tapOn: "All sensors"
+- tapOn: "Featured"

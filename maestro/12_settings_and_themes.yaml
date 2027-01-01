@@ -1,0 +1,10 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Settings"
+- assertVisible: "Theme"
+- tapOn: "Light"
+- tapOn: "AMOLED"
+- tapOn: "Dark"
+- scroll
+- assertVisible: "Privacy"

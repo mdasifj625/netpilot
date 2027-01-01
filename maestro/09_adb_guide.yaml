@@ -1,0 +1,8 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Tools"
+- tapOn: "Advanced access & ADB guide"
+- assertVisible: "dumpsys"
+- back
+- assertVisible: "Tools"

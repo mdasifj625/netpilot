@@ -1,32 +1,39 @@
-import { requireNativeModule } from "expo-modules-core";
-
-interface NativeCellularDiagnostics {
-  getCellularDetails(): CellularDiagnosticsData[];
-  getNeighborCells(): NeighborCellData[];
-  getNetworkDetails(): NetworkDetailsData | null;
-}
-
-let CellularDiagnostics: NativeCellularDiagnostics | null = null;
-try {
-  CellularDiagnostics = requireNativeModule<NativeCellularDiagnostics>("CellularDiagnostics");
-} catch {
-  // Fallback for unsupported platforms (Web / iOS)
-}
+import { Platform } from "react-native";
+import NativeCellularDiagnostics from "./src/specs/NativeCellularDiagnostics";
 
 export interface CellularDiagnosticsData {
+  subscriptionId?: number | null;
   carrier: string | null;
   networkType: string;
-  radioTech?: "LTE" | "NR" | "WCDMA" | "GSM" | "UNKNOWN";
+  voiceNetworkType?: string | null;
+  dataState?: string | null;
+  isRoaming?: boolean;
+  radioTech?: "LTE" | "NR" | "WCDMA" | "GSM" | "CDMA" | "UNKNOWN";
+  mcc?: string | null;
+  mnc?: string | null;
+  plmn?: string | null;
   rsrp: number | null;
   rsrq: number | null;
   rssi: number | null;
   sinr: number | null;
+  cqi?: number | null;
+  timingAdvance?: number | null;
+  bandwidthKhz?: number | null;
+  ssRsrp?: number | null;
+  ssRsrq?: number | null;
+  ssSinr?: number | null;
+  csiRsrp?: number | null;
+  csiRsrq?: number | null;
+  csiSinr?: number | null;
   band: number | null;
   pci: number | null;
   tac: number | null;
   cid: number | null;
   cgi: string | null;
   earfcn?: number | null;
+  cellTimestampMs?: number | null;
+  isStale?: boolean;
+  signalSource?: "CellInfo" | "SignalStrength" | "Unavailable";
   isRegistered: boolean;
   simId?: number;
   isDefaultDataSim?: boolean;
@@ -41,6 +48,8 @@ export interface NeighborCellData {
   rsrp: number;
   rsrq: number | null;
   earfcn: number | null;
+  cellTimestampMs?: number | null;
+  isStale?: boolean;
 }
 
 export type ActiveTransport = "wifi" | "cellular" | "ethernet" | "vpn" | "other" | "none";
@@ -60,62 +69,72 @@ export interface NetworkDetailsData {
   txBytes?: number | null;
   mobileRxBytes?: number | null;
   mobileTxBytes?: number | null;
+  error?: string;
 }
 
+export interface CellularSignalEvent {
+  timestamp: number;
+  listening: boolean;
+  eventType?: string;
+  error?: string;
+}
+
+export const isNativeCellularSupported = Platform.OS === "android" && NativeCellularDiagnostics !== null;
+
 export function getCellularDetails(): CellularDiagnosticsData[] {
-  if (CellularDiagnostics) {
-    return CellularDiagnostics.getCellularDetails();
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) {
+    return [];
   }
-  return [
-    {
-      carrier: "Mock Carrier (Web)",
-      networkType: "5G SA (Web)",
-      radioTech: "NR",
-      rsrp: -78,
-      rsrq: -12,
-      rssi: null,
-      sinr: 15,
-      band: 78,
-      pci: 312,
-      tac: 4636,
-      cid: 1234567890,
-      cgi: "405-840-4636-1234567890",
-      isRegistered: true,
-      simId: 0,
-      isDefaultDataSim: true,
-      isNrNsa: false,
-    },
-  ];
+  try {
+    const raw = NativeCellularDiagnostics.getCellularDetailsJson();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as CellularDiagnosticsData[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function getNeighborCells(): NeighborCellData[] {
-  if (CellularDiagnostics) {
-    return CellularDiagnostics.getNeighborCells();
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) {
+    return [];
   }
-  return [
-    { radioTech: "NR", pci: 214, band: 78, rsrp: -92, rsrq: -13, earfcn: 632000 },
-    { radioTech: "LTE", pci: 88, band: 40, rsrp: -98, rsrq: -15, earfcn: 39150 },
-  ];
+  try {
+    const raw = NativeCellularDiagnostics.getNeighborCellsJson();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as NeighborCellData[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function getNetworkDetails(): NetworkDetailsData | null {
-  if (CellularDiagnostics) {
-    return CellularDiagnostics.getNetworkDetails();
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) {
+    return null;
   }
-  return {
-    ipAddress: "192.168.1.52",
-    gateway: "192.168.1.1",
-    dns: "1.1.1.1, 8.8.8.8",
-    vpnActive: false,
-    subnetPrefix: 24,
-    ipv6Address: "fe80::1",
-    interfaceName: "wlan0",
-    activeTransport: "wifi",
-    isMetered: false,
-    supportedAbi: "web",
-    rxBytes: 125_000_000,
-    txBytes: 34_000_000,
-    mobileRxBytes: 0,
-    mobileTxBytes: 0,
-  };
+  try {
+    const raw = NativeCellularDiagnostics.getNetworkDetailsJson();
+    return JSON.parse(raw) as NetworkDetailsData;
+  } catch {
+    return null;
+  }
+}
+
+export function startCellularSignalListener(): void {
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) return;
+  NativeCellularDiagnostics.startSignalListener();
+}
+
+export function stopCellularSignalListener(): void {
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) return;
+  NativeCellularDiagnostics.stopSignalListener();
+}
+
+export function getLatestCellularSignalEvent(): CellularSignalEvent | null {
+  if (!isNativeCellularSupported || !NativeCellularDiagnostics) return null;
+  try {
+    const raw = NativeCellularDiagnostics.getLatestSignalEventJson();
+    return JSON.parse(raw) as CellularSignalEvent;
+  } catch {
+    return null;
+  }
 }

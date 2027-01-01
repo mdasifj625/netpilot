@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { ScrollView, Text, View, type TextStyle } from "react-native";
 import { Info } from "lucide-react-native";
+import { useTheme } from "../design-system";
+import { FONT_FAMILIES } from "../design-system/tokens";
 
 export type MarkdownBlock =
   | { type: "h1"; text: string }
@@ -50,7 +52,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Fenced code block
     if (trimmed.startsWith("```")) {
       const lang = trimmed.slice(3).trim();
       const codeLines: string[] = [];
@@ -59,19 +60,17 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
         codeLines.push(lines[i]);
         i++;
       }
-      i++; // consume closing fence
+      i++;
       blocks.push({ type: "code", text: codeLines.join("\n"), lang });
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
       blocks.push({ type: "hr" });
       i++;
       continue;
     }
 
-    // Headings
     if (trimmed.startsWith("### ")) {
       blocks.push({ type: "h3", text: trimmed.slice(4).trim() });
       i++;
@@ -89,7 +88,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Blockquote
     if (trimmed.startsWith(">")) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -100,7 +98,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Markdown table
     if (
       trimmed.startsWith("|") &&
       i + 1 < lines.length &&
@@ -117,7 +114,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Unordered list
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
@@ -128,7 +124,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Ordered list
     if (/^\d+\.\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
@@ -139,7 +134,6 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    // Paragraph (join consecutive plain lines)
     const paraLines: string[] = [trimmed];
     i++;
     while (
@@ -178,101 +172,147 @@ export function splitIntoSections(blocks: MarkdownBlock[]): { intro: MarkdownBlo
   return { intro, sections };
 }
 
-function renderInline(text: string, baseClass: string) {
-  // Split into bold, italic, and inline code tokens
+function InlineText({ text, baseStyle }: { text: string; baseStyle: TextStyle }) {
+  const { colors } = useTheme();
   const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
   const parts = text.split(tokenRegex).filter(Boolean);
 
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <Text key={idx} className={`${baseClass} font-bold text-slate-100`}>
-          {part.slice(2, -2)}
-        </Text>
-      );
-    }
-    if (part.startsWith("`") && part.endsWith("`")) {
-      return (
-        <Text key={idx} className="font-mono text-[13px] text-sky-300 bg-slate-800/90">
-          {` ${part.slice(1, -1)} `}
-        </Text>
-      );
-    }
-    if (part.startsWith("*") && part.endsWith("*")) {
-      return (
-        <Text key={idx} className={`${baseClass} italic text-slate-300`}>
-          {part.slice(1, -1)}
-        </Text>
-      );
-    }
-    return (
-      <Text key={idx} className={baseClass}>
-        {part}
-      </Text>
-    );
-  });
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return (
+            <Text key={idx} style={[baseStyle, { fontFamily: FONT_FAMILIES.sansSemiBold, color: colors.textPrimary }]}>
+              {part.slice(2, -2)}
+            </Text>
+          );
+        }
+        if (part.startsWith("`") && part.endsWith("`")) {
+          return (
+            <Text
+              key={idx}
+              style={{
+                fontFamily: FONT_FAMILIES.monoRegular,
+                fontSize: Math.max(11, (baseStyle.fontSize ?? 14) - 1.5),
+                lineHeight: baseStyle.lineHeight,
+                color: colors.accentPrimary,
+              }}
+            >
+              {part.slice(1, -1)}
+            </Text>
+          );
+        }
+        if (part.startsWith("*") && part.endsWith("*")) {
+          return (
+            <Text key={idx} style={[baseStyle, { fontStyle: "italic", color: colors.textSecondary }]}>
+              {part.slice(1, -1)}
+            </Text>
+          );
+        }
+        return (
+          <Text key={idx} style={baseStyle}>
+            {part}
+          </Text>
+        );
+      })}
+    </>
+  );
 }
 
 export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
+  const { colors, icon, radius, spacing, type } = useTheme();
+  const bodyStyle: TextStyle = { ...type("body"), lineHeight: 22, color: colors.textSecondary };
+  const tableCellStyle: TextStyle = { ...type("caption"), lineHeight: 17, color: colors.textSecondary };
+
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: spacing.md }}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case "h1":
             return (
-              <Text key={idx} className="text-[26px] leading-8 font-black text-slate-50 tracking-tight">
+              <Text key={idx} style={[type("screenTitle"), { color: colors.textPrimary }]}>
                 {block.text}
               </Text>
             );
           case "h2":
             return (
-              <Text key={idx} className="text-xl leading-7 font-black text-slate-100 mt-2">
+              <Text key={idx} style={[type("screenTitle"), { color: colors.textPrimary, marginTop: spacing.xs }]}>
                 {block.text}
               </Text>
             );
           case "h3":
             return (
-              <Text key={idx} className="text-[13px] font-black uppercase tracking-wider text-sky-400 mt-3 mb-0.5">
+              <Text key={idx} style={[type("sectionTitle"), { color: colors.accentPrimary, marginTop: spacing.xs }]}>
                 {block.text}
               </Text>
             );
           case "hr":
-            return <View key={idx} className="h-[1px] bg-slate-800/80 my-2" />;
+            return <View key={idx} style={{ height: 1, backgroundColor: colors.borderHairline }} />;
           case "paragraph":
             return (
-              <Text key={idx} className="text-[15px] leading-6 text-slate-300">
-                {renderInline(block.text, "text-[15px] leading-6 text-slate-300")}
+              <Text key={idx} style={bodyStyle}>
+                <InlineText text={block.text} baseStyle={bodyStyle} />
               </Text>
             );
           case "blockquote":
             return (
               <View
                 key={idx}
-                className="bg-sky-500/10 border border-sky-500/25 rounded-2xl p-4 flex-row items-start gap-3"
+                style={{
+                  backgroundColor: colors.bgSubtle,
+                  borderWidth: 1,
+                  borderColor: colors.borderHairline,
+                  borderLeftWidth: 3,
+                  borderLeftColor: colors.accentPrimary,
+                  borderRadius: radius.control,
+                  padding: spacing.md,
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: spacing.sm,
+                }}
               >
-                <Info size={17} color="#38bdf8" style={{ marginTop: 3 }} />
-                <Text className="flex-1 text-[14px] leading-6 text-sky-100">
-                  {renderInline(block.text, "text-[14px] leading-6 text-sky-100")}
+                <Info
+                  size={icon.inline}
+                  color={colors.accentPrimary}
+                  strokeWidth={icon.strokeWidth}
+                  style={{ marginTop: 2 }}
+                />
+                <Text style={[bodyStyle, { flex: 1, color: colors.textPrimary }]}>
+                  <InlineText text={block.text} baseStyle={{ ...bodyStyle, color: colors.textPrimary }} />
                 </Text>
               </View>
             );
           case "code":
             return (
-              <View key={idx} className="bg-slate-950 border border-slate-800 rounded-2xl p-4">
-                <Text className="font-mono text-[13px] leading-6 text-slate-200">{block.text}</Text>
+              <View
+                key={idx}
+                style={{
+                  backgroundColor: colors.bgCanvas,
+                  borderWidth: 1,
+                  borderColor: colors.borderHairline,
+                  borderRadius: radius.control,
+                  padding: spacing.md,
+                }}
+              >
+                <Text style={[type("captionMono"), { color: colors.textPrimary, lineHeight: 18 }]}>{block.text}</Text>
               </View>
             );
           case "ul":
             return (
-              <View key={idx} style={{ gap: 10 }}>
+              <View key={idx} style={{ gap: spacing.xs + 2 }}>
                 {block.items.map((item, itemIdx) => (
-                  <View
-                    key={itemIdx}
-                    className="flex-row items-start gap-3 bg-slate-950/45 border border-slate-800/50 rounded-2xl px-3.5 py-3"
-                  >
-                    <View className="w-2 h-2 rounded-full bg-sky-400 mt-2" />
-                    <Text className="flex-1 text-[14px] leading-6 text-slate-300">
-                      {renderInline(item, "text-[14px] leading-6 text-slate-300")}
+                  <View key={itemIdx} style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
+                    <View
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: 999,
+                        backgroundColor: colors.accentPrimary,
+                        marginTop: 9,
+                      }}
+                    />
+                    <Text style={[bodyStyle, { flex: 1 }]}>
+                      <InlineText text={item} baseStyle={bodyStyle} />
                     </Text>
                   </View>
                 ))}
@@ -280,17 +320,14 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
             );
           case "ol":
             return (
-              <View key={idx} style={{ gap: 10 }}>
+              <View key={idx} style={{ gap: spacing.xs + 2 }}>
                 {block.items.map((item, itemIdx) => (
-                  <View
-                    key={itemIdx}
-                    className="flex-row items-start gap-3 bg-slate-950/45 border border-slate-800/50 rounded-2xl px-3.5 py-3"
-                  >
-                    <View className="w-6 h-6 rounded-full bg-sky-500/15 border border-sky-500/35 items-center justify-center mt-0.5">
-                      <Text className="text-[11px] font-black text-sky-400">{itemIdx + 1}</Text>
-                    </View>
-                    <Text className="flex-1 text-[14px] leading-6 text-slate-300">
-                      {renderInline(item, "text-[14px] leading-6 text-slate-300")}
+                  <View key={itemIdx} style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
+                    <Text style={[type("captionMono"), { color: colors.accentPrimary, marginTop: 2, minWidth: 18 }]}>
+                      {itemIdx + 1}.
+                    </Text>
+                    <Text style={[bodyStyle, { flex: 1 }]}>
+                      <InlineText text={item} baseStyle={bodyStyle} />
                     </Text>
                   </View>
                 ))}
@@ -302,26 +339,45 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
                 key={idx}
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                className="bg-slate-950/70 border border-slate-800 rounded-2xl overflow-hidden"
+                style={{
+                  backgroundColor: colors.bgCanvas,
+                  borderWidth: 1,
+                  borderColor: colors.borderHairline,
+                  borderRadius: radius.control,
+                }}
               >
-                <View style={{ minWidth: 310 }}>
-                  <View className="flex-row bg-slate-800/80 border-b border-slate-700/80">
+                <View style={{ minWidth: 300 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      backgroundColor: colors.bgSubtle,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.borderHairline,
+                    }}
+                  >
                     {block.headers.map((header, hIdx) => (
                       <View
                         key={hIdx}
-                        style={{ minWidth: header.length > 14 ? 140 : 104, maxWidth: 220, flex: 1 }}
-                        className="px-3 py-2.5"
+                        style={{
+                          minWidth: header.length > 14 ? 140 : 104,
+                          maxWidth: 220,
+                          flex: 1,
+                          paddingHorizontal: spacing.sm + 2,
+                          paddingVertical: spacing.sm,
+                        }}
                       >
-                        <Text className="text-[10px] font-black uppercase tracking-wider text-sky-300">{header}</Text>
+                        <Text style={[type("label"), { color: colors.textSecondary }]}>{header}</Text>
                       </View>
                     ))}
                   </View>
                   {block.rows.map((row, rIdx) => (
                     <View
                       key={rIdx}
-                      className={`flex-row ${rIdx < block.rows.length - 1 ? "border-b border-slate-800/60" : ""} ${
-                        rIdx % 2 === 1 ? "bg-slate-900/50" : "bg-transparent"
-                      }`}
+                      style={{
+                        flexDirection: "row",
+                        borderBottomWidth: rIdx < block.rows.length - 1 ? 1 : 0,
+                        borderBottomColor: colors.borderHairline,
+                      }}
                     >
                       {row.map((cell, cIdx) => (
                         <View
@@ -330,11 +386,12 @@ export function MarkdownBlocks({ blocks }: { blocks: MarkdownBlock[] }) {
                             minWidth: (block.headers[cIdx]?.length ?? 0) > 14 ? 140 : 104,
                             maxWidth: 220,
                             flex: 1,
+                            paddingHorizontal: spacing.sm + 2,
+                            paddingVertical: spacing.sm,
                           }}
-                          className="px-3 py-2.5"
                         >
-                          <Text className="text-[11px] leading-4 text-slate-300">
-                            {renderInline(cell, "text-[11px] leading-4 text-slate-300")}
+                          <Text style={tableCellStyle}>
+                            <InlineText text={cell} baseStyle={tableCellStyle} />
                           </Text>
                         </View>
                       ))}

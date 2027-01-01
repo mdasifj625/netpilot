@@ -12,32 +12,13 @@ export interface SpeedHistoryPage {
   totalPages: number;
 }
 
-let webMockRecords: NetworkHistorySelect[] = [
-  {
-    id: 1,
-    timestamp: Date.now() - 3600_000,
-    signal: null,
-    carrier: "HomeWiFi_5G",
-    networkType: "WiFi",
-    download: 285.4,
-    upload: 72.1,
-    ping: 14,
-    jitter: 2.1,
-    loadedDownPing: 26,
-    loadedUpPing: 31,
-    server: "Cloudflare Edge",
-    isp: null,
-    band: "5180 MHz",
-    isMulti: 1,
-    latitude: null,
-    longitude: null,
-  },
-];
+// Production builds never seed fake records (docs/ADR/0004-no-mock-production-fallbacks.md).
+let webSessionRecords: NetworkHistorySelect[] = [];
 
 export async function insertSpeedTestRecord(record: NetworkHistoryInsert): Promise<void> {
   if (Platform.OS === "web" || !db) {
-    webMockRecords = [
-      ...webMockRecords,
+    webSessionRecords = [
+      ...webSessionRecords,
       {
         id: Date.now(),
         timestamp: record.timestamp,
@@ -68,7 +49,7 @@ export async function fetchSpeedTestHistory(
   filter: SpeedHistoryFilter = "all"
 ): Promise<NetworkHistorySelect[]> {
   if (Platform.OS === "web" || !db) {
-    const filtered = webMockRecords.filter((r) => {
+    const filtered = webSessionRecords.filter((r) => {
       if (filter === "all") return true;
       const isWifi = r.networkType.toLowerCase().includes("wifi");
       return filter === "wifi" ? isWifi : !isWifi;
@@ -100,7 +81,7 @@ export async function fetchSpeedTestPage(params: {
   const safeSize = Math.max(1, pageSize);
 
   if (Platform.OS === "web" || !db) {
-    const filtered = [...webMockRecords]
+    const filtered = [...webSessionRecords]
       .filter((r) => {
         if (filter === "all") return true;
         const isWifi = r.networkType.toLowerCase().includes("wifi");
@@ -149,7 +130,7 @@ export async function fetchSpeedTestPage(params: {
 
 export async function deleteSpeedTestById(id: number): Promise<void> {
   if (Platform.OS === "web" || !db) {
-    webMockRecords = webMockRecords.filter((r) => r.id !== id);
+    webSessionRecords = webSessionRecords.filter((r) => r.id !== id);
     return;
   }
   await db.delete(networkHistory).where(eq(networkHistory.id, id));
@@ -157,7 +138,7 @@ export async function deleteSpeedTestById(id: number): Promise<void> {
 
 export async function clearSpeedTestHistory(): Promise<void> {
   if (Platform.OS === "web" || !db) {
-    webMockRecords = [];
+    webSessionRecords = [];
     return;
   }
   await db.delete(networkHistory).where(isNotNull(networkHistory.download));

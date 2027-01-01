@@ -1,11 +1,14 @@
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { withAppBuildGradle } = require("expo/config-plugins");
 
 const withAndroidSigning = (config) => {
   return withAppBuildGradle(config, (config) => {
-    if (config.modResults.language === 'groovy') {
-      const buildGradle = config.modResults.contents;
-      
-      const releaseSigningConfig = `
+    if (config.modResults.language !== "groovy") {
+      return config;
+    }
+
+    let buildGradle = config.modResults.contents;
+
+    const releaseSigningConfig = `
         release {
             def hasKeystoreEnv = System.getenv("KEYSTORE_BASE64") != null &&
                 System.getenv("KEYSTORE_PASSWORD") != null &&
@@ -28,32 +31,30 @@ const withAndroidSigning = (config) => {
             }
         }`;
 
-      if (!buildGradle.includes('KEYSTORE_BASE64')) {
-        if (buildGradle.includes('signingConfigs {')) {
-          config.modResults.contents = buildGradle.replace(
-            /signingConfigs\s*\{/,
-            'signingConfigs {' + releaseSigningConfig
-          );
-        } else {
-          config.modResults.contents = buildGradle.replace(
-            /buildTypes\s*\{/,
-            '    signingConfigs {' + releaseSigningConfig + '\n    }\n\n    buildTypes {'
-          );
-        }
-      }
-      
-      config.modResults.contents = config.modResults.contents.replace(
-        /release\s*\{\n(.*?)signingConfig signingConfigs\.debug/s,
-        'release {\n$1signingConfig signingConfigs.release'
-      );
-      
-      if (!config.modResults.contents.includes('signingConfig signingConfigs.release')) {
-          config.modResults.contents = config.modResults.contents.replace(
-            /release\s*\{/,
-            'release {\n            signingConfig signingConfigs.release'
-          );
+    if (!buildGradle.includes("KEYSTORE_BASE64")) {
+      if (buildGradle.includes("signingConfigs {")) {
+        buildGradle = buildGradle.replace(/signingConfigs\s*\{/, `signingConfigs {${releaseSigningConfig}`);
+      } else {
+        buildGradle = buildGradle.replace(
+          /buildTypes\s*\{/,
+          `    signingConfigs {${releaseSigningConfig}\n    }\n\n    buildTypes {`
+        );
       }
     }
+
+    // Scope strictly to buildTypes { ... } so we never match signingConfigs { release { ... } }.
+    const buildTypesIdx = buildGradle.indexOf("buildTypes {");
+    if (buildTypesIdx !== -1) {
+      const before = buildGradle.slice(0, buildTypesIdx);
+      let after = buildGradle.slice(buildTypesIdx);
+      after = after.replace(
+        /(release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,
+        "$1signingConfig signingConfigs.release"
+      );
+      buildGradle = before + after;
+    }
+
+    config.modResults.contents = buildGradle;
     return config;
   });
 };
