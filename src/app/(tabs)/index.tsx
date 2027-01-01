@@ -15,7 +15,6 @@ import {
   Wifi,
 } from "lucide-react-native";
 import {
-  DeviceInfoCard,
   EmptyState,
   NetworkTechnologyBadge,
   PermissionCard,
@@ -458,25 +457,111 @@ export default function HomeScreen() {
         />
       </View>
 
-      <DeviceInfoCard
-        title="System snapshot"
-        sourceNote="Reported"
-        timestamp={lastUpdatedAt}
-        rows={[
-          { label: "Device", value: Device.modelName || null, unavailableReason: "Not exposed" },
-          {
-            label: "OS / API",
-            value: Device.osVersion
-              ? `${Device.osName ?? "Android"} ${Device.osVersion}${Device.platformApiLevel ? ` (API ${Device.platformApiLevel})` : ""}`
-              : null,
-          },
-          { label: "IPv4", value: netDetails?.ipAddress || null, unavailableReason: "Offline" },
-          {
-            label: "Local database",
-            value: dbStatus.available ? `${dbStatus.name} (v${dbStatus.schemaVersion})` : "Unavailable (web)",
-          },
-        ]}
-      />
+      {/* Compact System snapshot 2x2 grid */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.borderHairline,
+          }}
+        >
+          <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>System snapshot</Text>
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            {`Reported · ${formatRelativeAge(lastUpdatedAt, nowTick)}`}
+          </Text>
+        </View>
+
+        <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+              borderRightWidth: 1,
+              borderColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              Device
+            </Text>
+            <Text
+              style={[type("bodyMedium"), { color: Device.modelName ? colors.textPrimary : colors.textMuted }]}
+              numberOfLines={1}
+            >
+              {Device.modelName || "Not exposed"}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 1 }}>
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              OS / API
+            </Text>
+            <Text
+              style={[type("monoValue"), { color: Device.osVersion ? colors.textPrimary : colors.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {Device.osVersion
+                ? `${Device.osName ?? "Android"} ${Device.osVersion}${Device.platformApiLevel ? ` (API ${Device.platformApiLevel})` : ""}`
+                : "Unavailable"}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: "row" }}>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+              borderRightWidth: 1,
+              borderColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              IPv4
+            </Text>
+            <Text
+              style={[type("monoValue"), { color: netDetails?.ipAddress ? colors.textPrimary : colors.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {netDetails?.ipAddress || "Offline"}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 1 }}>
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              Local database
+            </Text>
+            <Text
+              style={[type("monoValue"), { color: dbStatus.available ? colors.textPrimary : colors.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {dbStatus.available ? `${dbStatus.name} (v${dbStatus.schemaVersion})` : "Unavailable (web)"}
+            </Text>
+          </View>
+        </View>
+      </View>
     </ScreenShell>
   );
 }
