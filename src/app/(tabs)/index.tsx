@@ -290,56 +290,128 @@ export default function HomeScreen() {
       {/* Primary Active Link Card (tappable: opens Cellular or Wi-Fi) */}
       {hasAnyLink ? (
         <TouchableOpacity
-          activeOpacity={0.75}
+          activeOpacity={0.78}
           onPress={handleOpenActiveLink}
           accessibilityRole="button"
-          accessibilityLabel={wifiConnected ? "Open Wi-Fi diagnostics" : "Open cellular diagnostics"}
+          accessibilityLabel={wifiConnected ? "Wi-Fi link details" : "Active cellular link details"}
           style={{
             backgroundColor: colors.bgSurface,
             borderWidth: 1,
             borderColor: colors.borderHairline,
             borderRadius: radius.card,
             padding: spacing.lg,
-            gap: spacing.sm,
+            gap: spacing.sm + 2,
           }}
         >
+          {/* Header: Transport + carrier/SSID + quality badge */}
           <View
             style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}
           >
-            <Text style={[type("label"), { color: colors.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
-              {wifiConnected
-                ? `Active Wi-Fi · ${wifiDetails?.ssid}`
-                : `Active data · ${defaultSim?.carrier ?? "Cellular"}${sims.length > 1 ? ` (+${sims.length - 1} SIM)` : ""}`}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flex: 1, minWidth: 0 }}>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.bgElevated,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {wifiConnected ? (
+                  <Wifi size={14} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+                ) : (
+                  <Radio size={14} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+                )}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                  {wifiConnected ? (wifiDetails?.ssid ?? "Wi-Fi") : (defaultSim?.carrier ?? "Cellular")}
+                </Text>
+                <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                  {wifiConnected ? "Active Wi-Fi" : `Active data${sims.length > 1 ? ` · ${sims.length} SIMs` : ""}`}
+                </Text>
+              </View>
+            </View>
             <StatusBadge label={signalQualityLabel} tone={signalQualityTone} />
           </View>
 
+          {/* Hero signal readout + right-side speed/IP */}
           <View
-            style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm }}
+            style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.sm }}
           >
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 5 }}>
               <Text
-                style={[type("metricHero"), { color: primarySignal !== null ? colors.textPrimary : colors.textMuted }]}
+                style={[
+                  type("metricHero"),
+                  {
+                    color: primarySignal !== null ? colors.textPrimary : colors.textMuted,
+                    fontVariant: ["tabular-nums"],
+                  },
+                ]}
               >
                 {primarySignal ?? "—"}
               </Text>
               {primarySignal !== null ? (
                 <Text style={[type("label"), { color: colors.textSecondary }]}>dBm</Text>
               ) : null}
+              <Text style={[type("captionMono"), { color: colors.textMuted, marginLeft: 2 }]}>
+                {wifiConnected ? "RSSI" : isLegacyCell ? "RSSI" : "RSRP"}
+              </Text>
             </View>
-            <Text style={[type("captionMono"), { color: colors.textSecondary }]}>
-              {wifiConnected && wifiDetails?.linkSpeed != null
-                ? `${wifiDetails.linkSpeed} Mbps link`
-                : (netDetails?.ipAddress ?? "No IPv4")}
-            </Text>
+
+            <View style={{ alignItems: "flex-end", gap: 4 }}>
+              {/* 5-segment matte signal strength bar */}
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 3, height: 14 }}>
+                {[1, 2, 3, 4, 5].map((bar) => {
+                  const filledBars =
+                    signalQualityLabel === "Excellent"
+                      ? 5
+                      : signalQualityLabel === "Good"
+                        ? 4
+                        : signalQualityLabel === "Fair"
+                          ? 2
+                          : signalQualityLabel === "Poor"
+                            ? 1
+                            : 0;
+                  const active = bar <= filledBars;
+                  const barColor =
+                    signalQualityTone === "success"
+                      ? colors.statusSuccess
+                      : signalQualityTone === "warning"
+                        ? colors.statusWarning
+                        : signalQualityTone === "danger"
+                          ? colors.statusDanger
+                          : colors.textMuted;
+                  return (
+                    <View
+                      key={bar}
+                      style={{
+                        width: 4,
+                        height: 4 + bar * 2,
+                        borderRadius: 1,
+                        backgroundColor: active ? barColor : colors.bgElevated,
+                      }}
+                    />
+                  );
+                })}
+              </View>
+              <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
+                {wifiConnected && wifiDetails?.linkSpeed != null
+                  ? `${wifiDetails.linkSpeed} Mbps`
+                  : (netDetails?.ipAddress ?? "No IPv4")}
+              </Text>
+            </View>
           </View>
 
+          {/* Clean metadata footer — no "Open cellular" clutter */}
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingTop: spacing.xs,
+              gap: spacing.sm,
+              paddingTop: spacing.xs + 2,
               borderTopWidth: 1,
               borderTopColor: colors.borderHairline,
             }}
@@ -347,12 +419,9 @@ export default function HomeScreen() {
             <Text style={[type("caption"), { color: colors.textMuted }]}>
               {formatRelativeAge(lastUpdatedAt, nowTick)}
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Text style={[type("captionMono"), { color: colors.accentPrimary }]}>
-                {wifiConnected ? "Open Wi-Fi" : "Open cellular"}
-              </Text>
-              <ChevronRight size={13} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
-            </View>
+            <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
+              {[primaryTech, primaryBand].filter(Boolean).join(" · ") || (netDetails?.ipAddress ? "Connected" : "—")}
+            </Text>
           </View>
         </TouchableOpacity>
       ) : (
