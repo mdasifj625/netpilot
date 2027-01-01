@@ -9,6 +9,7 @@ import {
   Clock,
   Cpu,
   Gauge,
+  Info,
   Radio,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,7 +21,6 @@ import {
   PermissionCard,
   ScreenShell,
   SectionHeader,
-  SettingsShortcutCard,
   StatusBadge,
   useTheme,
 } from "../../design-system";
@@ -241,6 +241,13 @@ export default function HomeScreen() {
     );
   };
 
+  const handleShowRadioInfoDetails = () => {
+    Alert.alert(
+      "Radio info",
+      "Opens the optional Android testing menu (*#*#4636#*#*). Support varies by OEM and Android version; if direct launch is blocked, NetPilot prefills the dialer."
+    );
+  };
+
   return (
     <ScreenShell
       refreshControl={
@@ -360,6 +367,63 @@ export default function HomeScreen() {
         />
       )}
 
+      {/* Compact Radio Info Bar — always visible above the fold */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          minHeight: layout.touchTargetMin,
+          overflow: "hidden",
+        }}
+      >
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleOpenRadioInfo}
+          accessibilityRole="button"
+          accessibilityLabel="Open Radio info testing menu"
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+            paddingLeft: spacing.md,
+            paddingRight: spacing.sm,
+            minHeight: layout.touchTargetMin,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 1, minWidth: 0 }}>
+            <Radio size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+            <Text style={[type("bodyMedium"), { color: colors.textPrimary, flexShrink: 1 }]} numberOfLines={1}>
+              Radio info
+            </Text>
+            <StatusBadge label="Best effort" tone="neutral" />
+          </View>
+          <ChevronRight size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleShowRadioInfoDetails}
+          accessibilityRole="button"
+          accessibilityLabel="About Radio info shortcut"
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+          style={{
+            width: layout.touchTargetMin,
+            minHeight: layout.touchTargetMin,
+            alignItems: "center",
+            justifyContent: "center",
+            borderLeftWidth: 1,
+            borderLeftColor: colors.borderHairline,
+          }}
+        >
+          <Info size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
+        </TouchableOpacity>
+      </View>
+
       {/* Symmetric 2x2 Live Vitals Console */}
       <View
         style={{
@@ -447,14 +511,6 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        <SettingsShortcutCard
-          title="Radio info"
-          description="Optional Android testing menu (*#*#4636#*#*). OEM-dependent; falls back to dialer if blocked."
-          statusLabel="Best effort"
-          statusTone="neutral"
-          leadingIcon={<Radio size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={handleOpenRadioInfo}
-        />
       </View>
 
       {/* Compact System snapshot 2x2 grid */}
