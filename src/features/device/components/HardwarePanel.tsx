@@ -148,9 +148,21 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
       />
 
       <View style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+          }}
+        >
           <SectionHeader title="CPU & thermal status" meta={`${snapshot.cpuCores} logical cores`} />
-          <StatusBadge label={snapshot.thermalStatus ?? "API 29+ only"} tone={getThermalTone(snapshot.thermalStatus)} />
+          <View style={{ flexShrink: 0 }}>
+            <StatusBadge
+              label={snapshot.thermalStatus ?? "API 29+ only"}
+              tone={getThermalTone(snapshot.thermalStatus)}
+            />
+          </View>
         </View>
 
         <DeviceInfoCard

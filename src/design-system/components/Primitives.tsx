@@ -104,11 +104,13 @@ export function SectionHeader({ title, meta, actionLabel, onActionPress }: Secti
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        flexShrink: 1,
+        minWidth: 0,
         minHeight: actionLabel ? layout.touchTargetMin - 12 : undefined,
         gap: spacing.sm,
       }}
     >
-      <View style={{ flex: 1 }}>
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
         <Text style={[type("sectionTitle"), { color: colors.textPrimary }]} accessibilityRole="header">
           {title}
         </Text>
