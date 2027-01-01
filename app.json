@@ -49,6 +49,7 @@
         }
       ],
       "expo-font",
+      "./plugins/withAndroidDebugVariant",
       "./plugins/withAndroidSecurity",
       "./plugins/withAndroidSigning",
       "./plugins/withAbiSplits",
