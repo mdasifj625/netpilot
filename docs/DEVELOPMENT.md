@@ -1,125 +1,88 @@
-# Development, Testing & Release Guide
+# Development, Build & Testing Guide
 
-Everything needed to set up, build, test, debug, and release NetPilot.
-
----
-
-## Prerequisites
-
-- **Node.js `22+`** (required for `yarn test` via Node's built-in test runner)
-- **Yarn `1.22+`**
-- **JDK `17`** (for Android `compileSdk 37` / `targetSdk 37`)
-- **Android SDK** (`platform-tools` / `adb`, `build-tools 37.0.0`, Platform 37)
-- **Android Studio** is optional — VS Code + terminal is sufficient.
+NetPilot uses an **Expo SDK 58 prebuild shell** (`app.json` + `plugins/`). **Never edit `/android` manually**—always regenerate cleanly with `yarn prebuild`.
 
 ---
 
-## Local Setup
+## 1. Prerequisites
 
-```bash
-git clone https://github.com/mdasifj625/netpilot.git
-cd netpilot
-yarn install
-npx expo prebuild --platform android --no-install --clean
-npx expo run:android
-```
-
-> **Note:** `/android` is generated and gitignored. Make native changes in `modules/` or config plugins in `plugins/`, never directly inside `/android`. Keep `expo-system-ui` installed because `app.json` sets `"userInterfaceStyle": "dark"`.
-
-For subsequent JS-only sessions, run `yarn dev` (`expo start --dev-client`) or `yarn start`. For a limited UI preview without native Kotlin modules, run `yarn web`.
+- **Node.js `22+`** and **Yarn `1.22+`**
+- **OpenJDK `17`**
+- **Android SDK** (`platform-tools` / `adb`, `build-tools 37.0.0`, Platform `37`)
 
 ---
 
-## Yarn Scripts
+## 2. Side-by-Side App Variants
 
-| Script | Purpose |
+| Variant | Application ID | Version | Launcher Name | Signing |
+| --- | --- | --- | --- | --- |
+| Debug (`APP_VARIANT=development`) | `com.superhero.netpilot.dev` | `2.0.0-dev` | **NetPilot Dev** | `signingConfigs.debug` |
+| Release | `com.superhero.netpilot` | `2.0.0` | **NetPilot** | `signingConfigs.release` |
+
+Configured via `plugins/withAndroidDebugVariant.js` and `plugins/withAndroidSigning.js`.
+
+---
+
+## 3. Common Commands
+
+| Command | Purpose |
 | --- | --- |
-| `yarn start` / `yarn dev` | Start Expo Metro bundler |
-| `yarn android` | Compile and run Android debug build (`arm64-v8a` default) |
-| `yarn android:emu` | Compile and run Android debug build for `x86_64` emulators |
-| `yarn android:release` | Compile and install Android release build |
-| `yarn apk:release` | Build `armeabi-v7a`, `arm64-v8a` & universal release APKs via Gradle |
-| `yarn web` | Run web preview (mock telemetry, no native speed engine) |
-| `yarn prebuild` / `yarn prebuild:clean` | Generate Android native project (`--platform android`) |
-| `yarn docs:sync` | Regenerate `src/content/userManual.ts` from `docs/USER_MANUAL.md` |
-| `yarn typecheck` | Run strict `tsc --noEmit` |
-| `yarn test` | Run unit tests via `node --test src/utils/__tests__/*.test.ts` |
-| `yarn lint` | Read-only check: `typecheck` + `eslint` + `ktlint` |
-| `yarn lint:js:fix` | Auto-fix ESLint issues in `src/` |
-| `yarn format` | Format TS/TSX/JS/JSON/MJS (Prettier) and Kotlin (`ktlint -F`) |
-| `yarn format:check` | Read-only Prettier + `ktlint` check |
-| `yarn verify` | Full CI gate (`docs:sync` drift check + `typecheck` + `lint` + `format:check` + `test`) |
-| `yarn fix` | Auto-sync manual, fix ESLint, and format JS/TS/Kotlin |
-| `yarn logs` | Stream filtered `adb logcat` for all NetPilot Kotlin modules |
-| `yarn clean` | Remove `.expo`, `dist`, `android/app/build`, `modules/*/android/build`, and `ios` caches |
+| `yarn install` | Install JS dependencies & link local TurboModules |
+| `yarn prebuild` | Cleanly regenerate `/android` from `app.json` and `plugins/` |
+| `yarn android:dev` | Incremental `arm64-v8a` debug build & install |
+| `yarn android` | `adb reverse tcp:8081` + Expo Metro on localhost |
+| `yarn android:release` | Build ABI-split release APKs (`armeabi-v7a`, `arm64-v8a`, universal) |
+| `yarn docs:sync` | Sync `docs/USER_MANUAL.md` → `src/content/userManual.ts` |
+| `yarn format` | Run Prettier + `ktlint -F` |
+| `yarn verify` | Full CI gate (`docs:sync` drift, `typecheck`, `lint`, `format:check`, `test`) |
+| `yarn test:native` | Kotlin JUnit tests + Android Lint (`lintDebug`) across all 8 modules |
+| `yarn logs` | Stream filtered `adb logcat` for NetPilot native modules |
 
----
+### Clean Debug Build Note (RN `0.88`)
 
-## Testing & Code Quality
-
-NetPilot uses **Node.js 22's built-in test runner** with zero extra test dependencies:
-
-- `src/utils/__tests__/networkMath.test.ts` — sentinel filtering, Wi-Fi security parsing, LTE/NR tower IDs, subnet/bytes formatting, link health, speed & bufferbloat grading, RSSI-weighted channel scoring.
-- `src/utils/__tests__/macVendors.test.ts` — OUI manufacturer lookup and randomized MAC detection.
-
-`tsconfig.json` excludes `src/**/__tests__/**` so Node `.ts` test imports do not require `@types/node` in the Expo app.
-
-Before opening a PR, run:
+On a completely clean `yarn prebuild`, pass `:react-native-worklets:generateCodegenArtifactsFromSchema` before `:app:assembleDebug` to avoid an RN `0.88` CMake task-ordering race:
 
 ```bash
-yarn verify
-```
-
-To auto-sync the manual, fix ESLint issues, and format all JS/TS/Kotlin files:
-
-```bash
-yarn fix
+yarn prebuild
+cd android
+./gradlew --no-daemon --console=plain \
+  -Pkotlin.compiler.execution.strategy=in-process \
+  :react-native-worklets:generateCodegenArtifactsFromSchema \
+  :app:assembleDebug
 ```
 
 ---
 
-## Debugging Native Kotlin Logs
+## 4. Test Suites & Quality Gates
 
-Metro shows JS logs only. To view native Kotlin logs:
+Android Lint **must remain enabled** (never re-introduce `withAndroidDisableLint.js`).
+
+- **`node --test` (13 suites, 26 tests):** `macVendors`, `motionMath`, `networkMath`.
+- **Jest + RNTL v14 (6 suites, 23 tests):** `database`, `components`, `device`, `cellular`, `devTools`, `reportBuilder`.
+- **Kotlin JUnit (8/8 modules, 32 tests total):**
+  - `IntentCatalogTest` (`network-intent`) — **4/4**
+  - `DeviceMetricsMathTest` (`device-diagnostics`) — **3/3**
+  - `CellularMathTest` (`cellular-diagnostics`) — **6/6**
+  - `WifiMathTest` (`wifi-analyzer`) — **4/4**
+  - `LanMathTest` (`lan-scanner`) — **5/5**
+  - `SpeedMathTest` (`network-speed`) — **4/4**
+  - `SensorMathTest` (`sensor-lab`) — **4/4**
+  - `MonitorEventMathTest` (`network-monitor`) — **2/2**
+
+### Maestro E2E Flows (12 Flows)
+
+Located in `maestro/01_launch_and_tabs.yaml` through `maestro/12_settings_and_themes.yaml`. Run on an attached device or emulator with:
 
 ```bash
-# Everything from NetPilot
-adb logcat --pid=$(adb shell pidof -s com.superhero.netpilot)
-
-# Filter by module tags
-adb logcat *:S CellularDiagnostics:D WifiAnalyzer:D LanScanner:D NetworkSpeed:D NetPilotIntent:D
+maestro test maestro/
 ```
 
 ---
 
-## CI/CD & Automated Releases
+## 5. Pre-Release & Hardware Checklist
 
-### CI (`.github/workflows/ci.yml`)
-Runs on every push and PR to `main`: `yarn install --frozen-lockfile` and `yarn verify` (`docs:sync` drift check, `typecheck`, `eslint`, `ktlint`, `prettier --check`, and `yarn test`).
-
-### Release Pipeline (`.github/workflows/release.yml`)
-Triggered on `v*` tags (or manually via `workflow_dispatch`). `plugins/withAbiSplits.js` configures `armeabi-v7a` and `arm64-v8a` only (skipping `x86`/`x86_64` to cut build times in half), emitting **3 APKs** with ProGuard/R8 shrinking enabled:
-- `NetPilot-<version>.apk` (Universal)
-- `NetPilot-armeabi-v7a-<version>.apk`
-- `NetPilot-arm64-v8a-<version>.apk`
-
-### Release Signing Secrets
-Configure these 4 GitHub Actions secrets for `plugins/withAndroidSigning.js`:
-- `KEYSTORE_BASE64`
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
-
-When `CI=true`, missing secrets fail the release build loudly instead of falling back to `debug.keystore`. Any temporary `android/app/keystore.jks` is removed in an `if: always()` step.
-
-To generate a fresh keystore locally, run `./generate_keystore.sh`, upload the 4 values to GitHub Secrets, and move the keystore to a secure password manager.
-
-### Release Checklist
-1. Confirm `main` is green in CI.
-2. Bump `version` in `package.json` and `app.json`.
-3. Update `docs/USER_MANUAL.md` if user-facing behavior changed and run `yarn docs:sync`.
-4. Commit, tag, and push:
-   ```bash
-   git tag -a v<version> -m "NetPilot v<version>" && git push origin main v<version>
-   ```
-5. Verify all 3 APKs attach to the GitHub Release and inspect signatures (`apksigner verify --print-certs <apk>`).
+- [ ] `yarn verify` passes (0 TS, ESLint, ktlint, Prettier, unit, Jest failures)
+- [ ] `yarn test:native` passes across all 8 modules
+- [ ] `docs/USER_MANUAL.md` synced via `yarn docs:sync`
+- [ ] Physical device checks: dual-SIM LTE/5G NR freshness, Wi-Fi 6/6E/7 `TransportInfo`, LAN ICMP vs TCP separation, 1 Gbps speed test gauge & caps, Sensor Lab ~10 Hz + unregister, `NetworkCallback` transitions, GPS Speedometer & HUD mirror, Dark/AMOLED/Light contrast & font scaling
+- [ ] `maestro test maestro/` passes on target device

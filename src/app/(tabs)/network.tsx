@@ -374,7 +374,7 @@ export default function NetworkScreen() {
               }}
             >
               <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Safety caps & policy</Text>
-              <Text style={[type("caption"), { color: colors.textMuted }]}>docs/SPEED_TEST.md</Text>
+              <Text style={[type("caption"), { color: colors.textMuted }]}>docs/ARCHITECTURE.md</Text>
             </View>
 
             {/* Row 1: Duration | Payload | Buffers */}
