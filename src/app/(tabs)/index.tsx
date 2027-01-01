@@ -189,9 +189,9 @@ export default function HomeScreen() {
 
   const quickActions = [
     { label: "Cellular", icon: Radio, onPress: () => router.push("/network") },
-    { label: "Engineering", icon: SlidersHorizontal, onPress: () => router.push("/tools") },
     { label: "Wi-Fi", icon: Wifi, onPress: () => router.push("/wifi-panel") },
     { label: "Speed test", icon: Gauge, onPress: () => router.push("/speed-panel") },
+    { label: "Engineering", icon: SlidersHorizontal, onPress: () => router.push("/tools") },
     { label: "Hardware", icon: Cpu, onPress: () => router.push("/device") },
     { label: "Battery", icon: Battery, onPress: () => router.push("/device") },
     { label: "History", icon: Clock, onPress: () => router.push("/history") },
