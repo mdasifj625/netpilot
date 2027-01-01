@@ -367,6 +367,62 @@ export default function HomeScreen() {
         />
       )}
 
+      {/* Symmetric 2x2 Live Vitals Console */}
+      <View
+        style={{
+          backgroundColor: colors.bgSurface,
+          borderWidth: 1,
+          borderColor: colors.borderHairline,
+          borderRadius: radius.card,
+          overflow: "hidden",
+        }}
+      >
+        <View style={{ flexDirection: "row" }}>
+          <VitalCell
+            label="Latency"
+            cornerMeta="ICMP"
+            value={pingLatency !== null ? pingLatency.toFixed(0) : null}
+            unit="ms"
+            meta={pingLatency !== null ? "Ping reply" : "No reply"}
+            borderRight
+            borderBottom
+          />
+          <VitalCell
+            label="Battery"
+            cornerMeta={
+              batterySnap?.temperatureC !== null && batterySnap?.temperatureC !== undefined
+                ? `${batterySnap.temperatureC.toFixed(1)}°C`
+                : null
+            }
+            value={
+              batterySnap?.levelPct !== null && batterySnap?.levelPct !== undefined
+                ? String(batterySnap.levelPct)
+                : null
+            }
+            unit="%"
+            meta={batterySnap ? batterySnap.status || "Reported" : "Android only"}
+            borderBottom
+          />
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          <VitalCell
+            label="RAM"
+            cornerMeta={ramUsage ? `${ramUsage.usedPercent}% used` : null}
+            value={ramFreeValue}
+            unit="GB free"
+            meta={ramTotal ? `of ${ramTotal}` : "Android only"}
+            borderRight
+          />
+          <VitalCell
+            label="Storage"
+            cornerMeta={storageUsage ? `${storageUsage.usedPercent}% used` : null}
+            value={storageFreeValue}
+            unit="GB free"
+            meta={storageTotal ? `of ${storageTotal}` : "Android only"}
+          />
+        </View>
+      </View>
+
       {/* Compact Radio Info Bar — always visible above the fold */}
       <View
         style={{
@@ -422,62 +478,6 @@ export default function HomeScreen() {
         >
           <Info size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
         </TouchableOpacity>
-      </View>
-
-      {/* Symmetric 2x2 Live Vitals Console */}
-      <View
-        style={{
-          backgroundColor: colors.bgSurface,
-          borderWidth: 1,
-          borderColor: colors.borderHairline,
-          borderRadius: radius.card,
-          overflow: "hidden",
-        }}
-      >
-        <View style={{ flexDirection: "row" }}>
-          <VitalCell
-            label="Latency"
-            cornerMeta="ICMP"
-            value={pingLatency !== null ? pingLatency.toFixed(0) : null}
-            unit="ms"
-            meta={pingLatency !== null ? "Ping reply" : "No reply"}
-            borderRight
-            borderBottom
-          />
-          <VitalCell
-            label="Battery"
-            cornerMeta={
-              batterySnap?.temperatureC !== null && batterySnap?.temperatureC !== undefined
-                ? `${batterySnap.temperatureC.toFixed(1)}°C`
-                : null
-            }
-            value={
-              batterySnap?.levelPct !== null && batterySnap?.levelPct !== undefined
-                ? String(batterySnap.levelPct)
-                : null
-            }
-            unit="%"
-            meta={batterySnap ? batterySnap.status || "Reported" : "Android only"}
-            borderBottom
-          />
-        </View>
-        <View style={{ flexDirection: "row" }}>
-          <VitalCell
-            label="RAM"
-            cornerMeta={ramUsage ? `${ramUsage.usedPercent}% used` : null}
-            value={ramFreeValue}
-            unit="GB free"
-            meta={ramTotal ? `of ${ramTotal}` : "Android only"}
-            borderRight
-          />
-          <VitalCell
-            label="Storage"
-            cornerMeta={storageUsage ? `${storageUsage.usedPercent}% used` : null}
-            value={storageFreeValue}
-            unit="GB free"
-            meta={storageTotal ? `of ${storageTotal}` : "Android only"}
-          />
-        </View>
       </View>
 
       {/* Quick Actions */}
