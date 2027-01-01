@@ -162,10 +162,28 @@ export default function HomeScreen() {
     { label: "Privacy", icon: ShieldCheck, onPress: () => router.push("/privacy") },
   ];
 
-  const signalQualityLabel =
-    primarySignal === null ? "Unavailable" : primarySignal >= -70 ? "Good" : primarySignal >= -95 ? "Fair" : "Poor";
-  const signalQualityTone =
-    primarySignal === null ? "neutral" : primarySignal >= -70 ? "success" : primarySignal >= -95 ? "warning" : "danger";
+  const isLegacyCell = !wifiConnected && (defaultSim?.radioTech === "WCDMA" || defaultSim?.radioTech === "GSM");
+  const signalQuality = (() => {
+    if (primarySignal === null) return { label: "Unavailable", tone: "neutral" as const };
+    if (wifiConnected) {
+      if (primarySignal >= -55) return { label: "Excellent", tone: "success" as const };
+      if (primarySignal >= -70) return { label: "Good", tone: "success" as const };
+      if (primarySignal >= -85) return { label: "Fair", tone: "warning" as const };
+      return { label: "Poor", tone: "danger" as const };
+    }
+    if (isLegacyCell) {
+      if (primarySignal >= -75) return { label: "Good", tone: "success" as const };
+      if (primarySignal >= -89) return { label: "Fair", tone: "warning" as const };
+      return { label: "Poor", tone: "danger" as const };
+    }
+    // LTE / 5G NR RSRP thresholds (3GPP-aligned; indoor -95 to -105 dBm is normal, not poor).
+    if (primarySignal >= -85) return { label: "Excellent", tone: "success" as const };
+    if (primarySignal >= -95) return { label: "Good", tone: "success" as const };
+    if (primarySignal >= -108) return { label: "Fair", tone: "warning" as const };
+    return { label: "Poor", tone: "danger" as const };
+  })();
+  const signalQualityLabel = signalQuality.label;
+  const signalQualityTone = signalQuality.tone;
 
   const handleOpenActiveLink = () => {
     router.push(wifiConnected ? "/wifi-panel" : "/network");
