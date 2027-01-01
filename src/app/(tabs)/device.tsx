@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, LoadingState, ScreenShell, SegmentedControl, us
 import { BatteryPanel } from "../../features/device/components/BatteryPanel";
 import { HardwarePanel } from "../../features/device/components/HardwarePanel";
 import { SystemPanel } from "../../features/device/components/SystemPanel";
+import { SensorsPanel } from "../../features/sensors/components/SensorsPanel";
 import { useDeviceViewModel } from "../../features/device/useDeviceViewModel";
 
 type DeviceSegment = "hardware" | "battery" | "system" | "sensors";
@@ -88,12 +89,7 @@ export default function DeviceScreen() {
         )
       ) : null}
 
-      {segment === "sensors" ? (
-        <EmptyState
-          title="Sensor laboratory scheduled for Stage 5"
-          description="Will enumerate all SensorManager sensors with 11 featured live sensors, sampling frequency, pause/resume/reset, waveform graph, and opt-in CSV recording."
-        />
-      ) : null}
+      {segment === "sensors" ? <SensorsPanel /> : null}
     </ScreenShell>
   );
 }

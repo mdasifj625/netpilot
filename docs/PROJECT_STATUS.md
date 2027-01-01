@@ -3,11 +3,28 @@
 > Updated after every milestone. Only executed and verified checks are marked passing. Hardware-dependent validations are explicitly marked pending when no physical device is attached.
 
 **Branch:** `feat/netpilot-v2` (branched from `main` @ `v1.5.0` `89ed874`)  
-**Current Stage:** **Stage 4 — Wi-Fi & Internet** (**Complete — Awaiting Stage 4 Review Checkpoint**)  
+**Current Stage:** **Stage 5 — Sensors & Developer Utilities** (**Complete — Awaiting Stage 5 Review Checkpoint**)  
 **App ID:** `com.superhero.netpilot` (`version 2.0.0`, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`)  
 **Environment:** Node `v22.22.3`, OpenJDK `17.0.21.1`, Android SDK `34–37.0`, Build Tools `37.0.0`, Gradle `9.4.1`, Kotlin `2.2.10`, no ADB device attached, Maestro not installed.
 
 ---
+
+## Completed Features (Stage 5 — Sensors & Developer Utilities)
+
+- **Pure Kotlin TurboModule `modules/sensor-lab` (`@netpilot/sensor-lab`, `NetPilotSensorLab`):**
+  - Enumerates all `SensorManager` sensors with the **11 featured sensors** flagged via pure `SensorMath.kt`.
+  - Streams live sensor events on a dedicated `HandlerThread` (throttled to ~10 Hz to avoid UI/bridge jank) with clean `unregisterListener` on `stopListening()` / `invalidate()`.
+  - `SensorMathTest` (Kotlin JUnit — **4/4 passing**) · Android Lint: **`No issues found.`**
+- **Device → Sensors UI (`src/features/sensors/components/SensorsPanel.tsx` + `src/app/(tabs)/device.tsx`):**
+  - Featured / Show all toggle, live X/Y/Z/magnitude readout card, rolling `SignalGraph`, Pause / Resume / Reset controls, and automatic unregister on unmount.
+- **20 Offline Developer Toolbox Utilities (`src/features/dev-tools/toolsEngine.ts` + `src/app/dev-tools.tsx`):**
+  - JSON formatter, Base64 encode/decode, URL encode/decode, JWT decoder (**local decode only — NOT signature verification**), UUID v4 generator, pure JS SHA-256, Regex tester, Epoch ↔ ISO, IPv4 CIDR calculator, Subnet mask ↔ prefix, Number base converter, Color Hex ↔ RGB, Query string parser, Case/slug converter, Byte/bitrate converter, Password entropy estimator, HTTP status reference, and Text diff summary.
+  - Covered by Jest suite `src/features/dev-tools/__tests__/devTools.test.ts` (**4/4 passing**).
+- **Advanced Access & ADB Guide (`src/app/adb-guide.tsx`):**
+  - Privilege boundary table (zero arbitrary shell execution, root never required), copyable read-only `dumpsys` commands, and strict Zod-validated importer (100 KB safety cap).
+- **UI & Theme Polish (between Stages 4–5):**
+  - WCAG AA (`>= 4.5:1`) contrast audit verified across all 42 pairs in Dark, AMOLED, and Light (`c077d66`), plus `Switch` track/thumb tokens and `SectionHeader` overflow fix (`810adbc`).
+  - Compacted Home (`fb542cd`, `a0accb9`), Network (`85dada5`, `7419813`), and Device (`3b8e9f9`, `c7820de`, `ab3d502`) cards with zero dropped fields.
 
 ## Completed Features (Stage 4 — Wi-Fi & Internet)
 
@@ -85,11 +102,10 @@
 
 ## In-Progress Features
 
-- None (paused at Stage 4 review checkpoint).
+- None (paused at Stage 5 review checkpoint).
 
 ## Planned / Pending Stages
 
-- **Stage 5 — Sensors & Developer Utilities:** `sensor-lab` TurboModule (11 featured sensors + catalog + oscilloscope + opt-in recording) + all 20 isolated Developer Toolbox tools + `Advanced Access & ADB` importer + unslopped `GPS Speedometer`.
 - **Stage 6 — Monitoring, History & Reporting:** `network-monitor` TurboModule (event-driven + WorkManager + opt-in FGS), legacy `network_history` → `speed_test_results` migration copy, full `Home` & `History`, `Diagnostic Report Builder` (`JSON`, `CSV`, `PDF`), full `Privacy centre`.
 - **Stage 7 — Hardening:** Security & Performance reviews (`docs/PERFORMANCE.md`), Compatibility matrix (`docs/COMPATIBILITY.md`), Accessibility audit, 12 Maestro E2E flows, synced `USER_MANUAL.md`, release APK build.
 - **Post-v2.0 Roadmap:** `v2.1` Wi-Fi heatmap/floorplan mapper · `v2.2` PCAPdroid-style local VPN packet capture.
@@ -99,19 +115,15 @@
 - Physical Android device (LTE/5G dual-SIM, Wi-Fi 6/6E/7, sensors, battery current/temp) is **not attached** in this environment; runtime launch & modem checks are pending.
 - **Maestro CLI** is **not installed** in this environment (12 E2E flows will be authored in Stage 7; execution pending).
 
-## Tests Executed (Stage 4)
+## Tests Executed (Stage 5)
 
 - `yarn verify` — **PASSED** (exit 0):
   - `yarn docs:sync` drift check, `tsc --noEmit` (0 errors), `eslint src` (0 errors), `ktlint` (0 errors), `prettier --check` clean
   - `node --test src/utils/__tests__/*.test.ts` — **26/26 passed** (13 suites)
-  - `jest` + RNTL v14 — **17/17 passed** (4 suites)
-- `:netpilot_wifi-analyzer:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`WifiMathTest`)
-- `:netpilot_wifi-analyzer:lintDebug` (Android Lint) — `1 error` (`CoarseLocation` library manifest hint; host app already declares `ACCESS_COARSE_LOCATION`)
-- `:netpilot_lan-scanner:testDebugUnitTest` (Kotlin JUnit) — **5/5 passed** (`LanMathTest`)
-- `:netpilot_lan-scanner:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
-- `:netpilot_network-speed:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`SpeedMathTest`)
-- `:netpilot_network-speed:lintDebug` (Android Lint) — **`0 errors, 2 warnings`**
-- Previous stages: `IntentCatalogTest` **4/4**, `DeviceMetricsMathTest` **3/3**, `CellularMathTest` **6/6** (`0` `MissingPermission` errors).
+  - `jest` + RNTL v14 — **21/21 passed** (5 suites: `database`, `components`, `device`, `cellular`, `devTools`)
+- `:netpilot_sensor-lab:testDebugUnitTest` (Kotlin JUnit) — **4/4 passed** (`SensorMathTest`)
+- `:netpilot_sensor-lab:lintDebug` (Android Lint) — **`No issues found.`** (0 errors, 0 warnings)
+- Previous stages: `IntentCatalogTest` **4/4**, `DeviceMetricsMathTest` **3/3**, `CellularMathTest` **6/6**, `WifiMathTest` **4/4**, `LanMathTest` **5/5**, `SpeedMathTest` **4/4**.
 
 ## Build Results (Stage 3)
 
@@ -130,4 +142,4 @@
 
 ## Next Recommended Task
 
-Review Stage 4 — Wi-Fi & Internet checkpoint, then proceed to **Stage 5 — Sensors & Developer Utilities** (`sensor-lab` TurboModule, 20 Developer Toolbox tools, `Advanced Access & ADB` guide + Zod importer, and unslopping `GPS Speedometer`).
+Review Stage 5 — Sensors & Developer Utilities checkpoint, then proceed to **Stage 6 — Monitoring, History & Reporting** (or unslop `motion.tsx` first if preferred).

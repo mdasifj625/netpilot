@@ -10,6 +10,7 @@
     "@netpilot/lan-scanner": "link:./modules/lan-scanner",
     "@netpilot/network-intent": "link:./modules/network-intent",
     "@netpilot/network-speed": "link:./modules/network-speed",
+    "@netpilot/sensor-lab": "link:./modules/sensor-lab",
     "@netpilot/wifi-analyzer": "link:./modules/wifi-analyzer",
     "drizzle-orm": "^0.45.2",
     "expo": "58.1.5",
@@ -82,7 +83,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"modules/*/index.ts\" \"modules/*/src/specs/*.ts\" \"scripts/*.mjs\" \"*.{js,mjs,json}\" && ./bin/ktlint -F \"modules/**/*.kt\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"modules/*/index.ts\" \"modules/*/src/specs/*.ts\" \"scripts/*.mjs\" \"*.{js,mjs,json}\"",
     "test": "node --test src/utils/__tests__/*.test.ts && jest",
-    "test:native": "cd android && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :netpilot_network-intent:testDebugUnitTest :netpilot_device-diagnostics:testDebugUnitTest :netpilot_device-diagnostics:lintDebug :netpilot_cellular-diagnostics:testDebugUnitTest :netpilot_cellular-diagnostics:lintDebug :netpilot_wifi-analyzer:testDebugUnitTest :netpilot_wifi-analyzer:lintDebug :netpilot_lan-scanner:testDebugUnitTest :netpilot_lan-scanner:lintDebug :netpilot_network-speed:testDebugUnitTest :netpilot_network-speed:lintDebug :app:lintDebug",
+    "test:native": "cd android && ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :netpilot_network-intent:testDebugUnitTest :netpilot_device-diagnostics:testDebugUnitTest :netpilot_device-diagnostics:lintDebug :netpilot_cellular-diagnostics:testDebugUnitTest :netpilot_cellular-diagnostics:lintDebug :netpilot_wifi-analyzer:testDebugUnitTest :netpilot_wifi-analyzer:lintDebug :netpilot_lan-scanner:testDebugUnitTest :netpilot_lan-scanner:lintDebug :netpilot_network-speed:testDebugUnitTest :netpilot_network-speed:lintDebug :netpilot_sensor-lab:testDebugUnitTest :netpilot_sensor-lab:lintDebug :app:lintDebug",
     "verify": "yarn docs:sync && git diff --exit-code src/content/userManual.ts && yarn typecheck && yarn lint && yarn format:check && yarn test",
     "logs": "adb logcat *:S NetPilotIntent:D CellularDiagnostics:D WifiAnalyzer:D LanScanner:D NetworkSpeed:D",
     "clean": "rm -rf .expo dist android/app/build modules/*/android/build"

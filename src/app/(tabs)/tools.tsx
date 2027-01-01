@@ -206,26 +206,19 @@ export default function ToolsScreen() {
         />
         <SettingsShortcutCard
           title="Developer Toolbox (20 tools)"
-          description="JSON, Base64, URL, JWT (local decode only), hashes, UUID, regex, IP/CIDR, DNS, HTTP, TLS, WebSocket, QR."
-          statusLabel="Stage 5"
-          statusTone="neutral"
+          description="JSON, Base64, URL, JWT (local decode only), SHA-256, UUID, regex, IP/CIDR, entropy, HTTP codes, and more."
+          statusLabel="Available"
+          statusTone="success"
           leadingIcon={<Wrench size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={() =>
-            Alert.alert("Scheduled for Stage 5", "All 20 isolated Developer Toolbox utilities arrive in Stage 5.")
-          }
+          onPress={() => router.push("/dev-tools")}
         />
         <SettingsShortcutCard
           title="Advanced access & ADB guide"
-          description="Privilege boundary table, USB/wireless debugging docs, copyable commands, and validated dumpsys importer."
-          statusLabel="Stage 5"
-          statusTone="neutral"
+          description="Privilege boundary table, copyable read-only commands, and validated dumpsys importer."
+          statusLabel="Available"
+          statusTone="success"
           leadingIcon={<Terminal size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={() =>
-            Alert.alert(
-              "Scheduled for Stage 5",
-              "NetPilot never executes arbitrary shell commands. The read-only ADB reference and validated importer arrive in Stage 5."
-            )
-          }
+          onPress={() => router.push("/adb-guide")}
         />
       </View>
     </ScreenShell>

@@ -48,6 +48,8 @@ function ThemedStack() {
         <Stack.Screen name="motion" options={{ headerShown: false }} />
         <Stack.Screen name="wifi-panel" options={{ ...headerOptions, headerTitle: "Wi-Fi & LAN" }} />
         <Stack.Screen name="speed-panel" options={{ ...headerOptions, headerTitle: "Speed test" }} />
+        <Stack.Screen name="dev-tools" options={{ ...headerOptions, headerTitle: "Developer toolbox" }} />
+        <Stack.Screen name="adb-guide" options={{ ...headerOptions, headerTitle: "ADB & access guide" }} />
       </Stack>
     </>
   );

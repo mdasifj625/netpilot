@@ -1862,6 +1862,10 @@
   version "0.0.0"
   uid ""
 
+"@netpilot/sensor-lab@link:./modules/sensor-lab":
+  version "0.0.0"
+  uid ""
+
 "@netpilot/wifi-analyzer@link:./modules/wifi-analyzer":
   version "0.0.0"
   uid ""

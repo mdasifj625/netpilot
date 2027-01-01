@@ -61,15 +61,21 @@ All local native modules under `modules/*` are authored as **pure React Native K
 - **Key features:** Bounded HTTPS-only multi-stream tests (8 s / 250 MB phase caps, 32 KB / 16 KB buffers), Cloudflare headers restricted to Cloudflare hosts (`docs/SPEED_TEST.md`), idle HTTP HEAD ping/jitter and loaded latency probes.
 - **Tests:** `SpeedMathTest` (Kotlin JUnit — 4/4 passing) · Lint: `0 errors, 2 warnings`.
 
+### 7. `modules/sensor-lab` (`@netpilot/sensor-lab` — Stage 5)
+- **TurboModule name:** `NetPilotSensorLab`
+- **Package:** `com.superhero.netpilot.sensors`
+- **Android APIs:** `SensorManager`, `SensorEventListener`, `HandlerThread`, `DeviceEventManagerModule`.
+- **Key features:** Enumerates all device sensors with 11 featured sensors flagged (`SensorMath`), throttled ~10 Hz off-main-thread event streaming, automatic `unregisterListener` on `stopListening()` / `invalidate()`.
+- **Tests:** `SensorMathTest` (Kotlin JUnit — 4/4 passing) · Lint: `No issues found.`
+
 ---
 
 ## Legacy Expo Modules (Scheduled for TurboModule Rewrite)
 
-*None — all 6 local modules under `modules/*` are now pure Kotlin React Native TurboModules.*
+*None — all 7 local modules under `modules/*` are now pure Kotlin React Native TurboModules.*
 
 ## Planned New Pure TurboModules
 
 | Module | Target Stage | Key APIs |
 | :--- | :--- | :--- |
-| `modules/sensor-lab` | Stage 5 | `SensorManager`, `SensorEventListener` |
 | `modules/network-monitor` | Stage 6 | `ConnectivityManager.NetworkCallback`, `TelephonyCallback`, WorkManager, opt-in FGS |
