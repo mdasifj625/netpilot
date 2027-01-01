@@ -404,7 +404,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* Clean metadata footer — no "Open cellular" clutter */}
+          {/* Clean metadata footer — zero repetition of top NetworkTechnologyBadge */}
           <View
             style={{
               flexDirection: "row",
@@ -420,7 +420,15 @@ export default function HomeScreen() {
               {formatRelativeAge(lastUpdatedAt, nowTick)}
             </Text>
             <Text style={[type("captionMono"), { color: colors.textSecondary }]} numberOfLines={1}>
-              {[primaryTech, primaryBand].filter(Boolean).join(" · ") || (netDetails?.ipAddress ? "Connected" : "—")}
+              {wifiConnected
+                ? (netDetails?.ipAddress ?? "Connected")
+                : [
+                    cleanMetric(defaultSim?.sinr) !== null ? `SINR ${cleanMetric(defaultSim?.sinr)} dB` : null,
+                    cleanMetric(defaultSim?.rsrq) !== null ? `RSRQ ${cleanMetric(defaultSim?.rsrq)} dB` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") ||
+                  (cleanMetric(defaultSim?.pci) !== null ? `PCI ${cleanMetric(defaultSim?.pci)}` : "—")}
             </Text>
           </View>
         </TouchableOpacity>
