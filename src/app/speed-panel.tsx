@@ -8,7 +8,6 @@ import {
   SectionHeader,
   SegmentedControl,
   SignalGauge,
-  SignalGraph,
   StatusBadge,
   useTheme,
 } from "../design-system";
@@ -43,8 +42,6 @@ export default function SpeedPanelScreen() {
     totalHistoryCount,
     historyFilter,
     setHistoryFilter,
-    downloadHistory,
-    uploadHistory,
     networkInfo,
     isFetchingIsp,
     clearHistory,
@@ -103,16 +100,16 @@ export default function SpeedPanelScreen() {
           min={0}
           max={1000}
           valueRatio={speedToGaugeRatio(currentSpeed)}
-          scaleLabels={["0", "10", "50", "250", "1G"]}
+          scaleLabels={["0", "5", "10", "25", "50", "100", "250", "500", "1G"]}
           unit="Mbps"
           label={phaseLabel}
           statusLabel={phaseLabel}
           tone={gaugeTone}
-          size={236}
+          size={256}
         />
 
         {isRunning ? (
-          <View style={{ width: "100%", gap: spacing.xs }}>
+          <View style={{ width: "100%" }}>
             <View
               style={{
                 height: 6,
@@ -129,11 +126,6 @@ export default function SpeedPanelScreen() {
                 }}
               />
             </View>
-            {status === "download" && downloadHistory.length >= 2 ? (
-              <SignalGraph primary={downloadHistory} primaryLabel="Download" unit="Mbps" min={0} height={110} />
-            ) : status === "upload" && uploadHistory.length >= 2 ? (
-              <SignalGraph primary={uploadHistory} primaryLabel="Upload" unit="Mbps" min={0} height={110} />
-            ) : null}
           </View>
         ) : null}
 
