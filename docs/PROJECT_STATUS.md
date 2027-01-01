@@ -3,11 +3,31 @@
 > Updated after every milestone. Only executed and verified checks are marked passing. Hardware-dependent validations are explicitly marked pending when no physical device is attached.
 
 **Branch:** `feat/netpilot-v2` (branched from `main` @ `v1.5.0` `89ed874`)  
-**Current Stage:** **Stage 6 — Monitoring, History & Reporting** (**Complete — Awaiting Stage 6 Review Checkpoint**)  
+**Current Stage:** **Stage 7 — Hardening** (**Complete — v2.0.0 Hardening Checkpoint**)  
 **App ID:** `com.superhero.netpilot` (`version 2.0.0`, `minSdkVersion 26`, `compileSdkVersion 37`, `targetSdkVersion 37`)  
 **Environment:** Node `v22.22.3`, OpenJDK `17.0.21.1`, Android SDK `34–37.0`, Build Tools `37.0.0`, Gradle `9.4.1`, Kotlin `2.2.10`, no ADB device attached, Maestro not installed.
 
 ---
+
+## Completed Features (Stage 7 — Hardening)
+
+- **Hardening Documentation Suite (`docs/`):**
+  - Expanded `docs/SECURITY.md` with NetPilot `v2.0.0` local-only, backup/cleartext, Zod import caps, redaction-by-default, and honest encryption/JWT disclaimers.
+  - Added `docs/PERFORMANCE.md` (threading model, streaming/memory/retention budgets, zero-idle-CPU rAF needle damping).
+  - Added `docs/COMPATIBILITY.md` (Android API 26–37 matrix, OEM dial code & standby SIM 2 caveats, SELinux CPU notes).
+  - Added `docs/PERMISSIONS.md` (runtime permissions, graceful degradation, explicit non-goals).
+  - Added `docs/TESTING.md` (all JS/Jest/Kotlin JUnit/Lint/Maestro suites + physical hardware checklist).
+  - Added `docs/MONITORING.md` (`NetPilotNetworkMonitor` event-driven architecture and honest foreground-only scope).
+  - Added `docs/BUILD_RELEASE.md` (debug vs release side-by-side variants, ABI splits, RN 0.88 CMake workaround, pre-release checklist).
+- **12 Maestro End-to-End Flows (`maestro/01_*.yaml` through `12_*.yaml`):**
+  - Covers launch & 5-tab bar, Home overview & Radio info, Network sub-tabs, Speed Test panel, Device sub-tabs, Sensor Lab, simplified Tools tab, Developer Toolbox, ADB Guide, GPS Speedometer, History & Report Builder, and Settings/Themes. *(Execution pending Maestro CLI + physical device.)*
+- **Post-Stage 6 Polish Included on Branch:**
+  - `d00c008` — Fixed `SignalGauge` bottom bezel overflow touching `Start test` and switched to 1 Gbps (`1000 Mbps`) non-linear scale.
+  - `ef9d18b` — Upgraded `SignalGauge` with tapered polygon needle, full 9-point scale (`0·5·10·25·50·100·250·500·1G`), smooth `rAF` damping, non-overlapping status text, and removed live graph during tests.
+  - `c07439f` — Simplified `Tools` tab into compact grouped lists with collapsible `Notes` and `Diagnostic dial codes` (zero lost content).
+- **Static Hygiene & Accessibility Check:**
+  - `0` `@ts-ignore`, `@ts-expect-error`, `TODO:`, or `FIXME:` markers across `src/` and `modules/`.
+  - All active `unslop` screens enforce `>= 11sp` text floor (only legacy unused `src/features/speed/components/Speedometer.tsx` still contains `fontSize: 8.5`).
 
 ## Completed Features (Stage 6 — Monitoring, History & Reporting)
 
@@ -121,11 +141,10 @@
 
 ## In-Progress Features
 
-- None (paused at Stage 5 review checkpoint).
+- None (all Stages 1–7 complete on `feat/netpilot-v2`).
 
 ## Planned / Pending Stages
 
-- **Stage 7 — Hardening:** Security & Performance reviews (`docs/PERFORMANCE.md`), Compatibility matrix (`docs/COMPATIBILITY.md`), Accessibility audit, 12 Maestro E2E flows, synced `USER_MANUAL.md`, release APK build.
 - **Post-v2.0 Roadmap:** `v2.1` Wi-Fi heatmap/floorplan mapper · `v2.2` PCAPdroid-style local VPN packet capture.
 
 ## Blocked / Pending External Validation
@@ -151,13 +170,13 @@
 
 ## Known Limitations
 
-- Standalone legacy panel `motion.tsx` (GPS Speedometer) still uses the older dark slate NativeWind styling (scheduled for Stage 5 unslop). `wifi-panel.tsx` and `speed-panel.tsx` are now migrated to the matte `unslop` design system.
+- Standalone legacy panel `motion.tsx` (GPS Speedometer) still uses the older dark slate NativeWind styling, and unused legacy `src/features/speed/components/Speedometer.tsx` retains an `8.5` micro label. `wifi-panel.tsx` and `speed-panel.tsx` are migrated to the matte `unslop` design system.
 - `:netpilot_wifi-analyzer:lintDebug` reported 1 `CoarseLocation` library manifest hint (host app declares both `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`).
 - `:netpilot_cellular-diagnostics:lintDebug` has `0` `MissingPermission` errors; remaining `[NewApi]` findings cover API 28/29 telephony APIs (`CellInfoNr`, `mccString`/`mncString`, `getCellSignalStrengths`) under `minSdk 26`.
 - Ordinary SQLite (`netpilot.db`) uses Android OS FBE rather than app-layer SQLCipher encryption (`docs/ADR/0008-sqlcipher-keystore-evaluation.md`).
-- Legacy `network_history` → `speed_test_results` one-time migration copy will be added in Stage 6 when the full `History` tab replaces legacy `speed-panel.tsx`.
-- App launch / live rendering and physical hardware validation (Wi-Fi 6/6E/7 `TransportInfo`, LAN sweeps, speed test throughput) were **not** executed (no Android device attached).
+- Background monitoring (`WorkManager` / opt-in foreground service) and one-time legacy `network_history` → `speed_test_results` migration copy remain optional post-v2.0 items.
+- App launch / live rendering, physical hardware validation, and Maestro E2E execution were **not** run in this environment (no Android device or Maestro CLI attached).
 
 ## Next Recommended Task
 
-Review Stage 6 — Monitoring, History & Reporting checkpoint, then proceed to **Stage 7 — Hardening**.
+Attach a physical Android device to run the hardware checklist in `docs/TESTING.md` and `maestro test maestro/`, then tag/merge `v2.0.0`.

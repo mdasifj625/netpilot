@@ -1,0 +1,11 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Tools"
+- assertVisible: "Utilities"
+- assertVisible: "Radio & settings"
+- tapOn: "Notes"
+- tapOn: "Hide notes"
+- scroll
+- tapOn: "Diagnostic dial codes"
+- assertVisible: "*#06#"

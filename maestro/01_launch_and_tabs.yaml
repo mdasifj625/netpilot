@@ -1,0 +1,8 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- assertVisible: "Home"
+- assertVisible: "Network"
+- assertVisible: "Device"
+- assertVisible: "Tools"
+- assertVisible: "History"

@@ -1,0 +1,7 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Tools"
+- tapOn: "GPS Speedometer"
+- back
+- assertVisible: "Tools"

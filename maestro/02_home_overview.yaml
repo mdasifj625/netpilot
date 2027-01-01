@@ -1,0 +1,7 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- assertVisible: "Radio info"
+- tapOn: "Radio info"
+- back
+- assertVisible: "Home"

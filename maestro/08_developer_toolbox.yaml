@@ -1,0 +1,9 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Tools"
+- tapOn: "Developer Toolbox"
+- assertVisible: "JSON"
+- assertVisible: "JWT"
+- back
+- assertVisible: "Tools"

@@ -1,0 +1,7 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Network"
+- tapOn: "Speed"
+- assertVisible: "Start test"
+- assertVisible: "Mbps"

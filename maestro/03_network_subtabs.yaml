@@ -1,0 +1,9 @@
+appId: com.superhero.netpilot.dev
+---
+- launchApp
+- tapOn: "Network"
+- assertVisible: "Cellular"
+- tapOn: "Wi-Fi"
+- tapOn: "LAN"
+- tapOn: "Speed"
+- tapOn: "Cellular"
