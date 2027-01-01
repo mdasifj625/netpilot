@@ -1,15 +1,19 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Alert, Text, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
-import { Navigation, Phone, Radio, SlidersHorizontal, Terminal, Wrench } from "lucide-react-native";
 import {
-  EmptyState,
-  ScreenShell,
-  SectionHeader,
-  SettingsShortcutCard,
-  StatusBadge,
-  useTheme,
-} from "../../design-system";
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Info,
+  Navigation,
+  Phone,
+  Radio,
+  SlidersHorizontal,
+  Terminal,
+  Wrench,
+} from "lucide-react-native";
+import { EmptyState, ScreenShell, SectionHeader, StatusBadge, useTheme } from "../../design-system";
 import {
   getIntentCapabilityMatrix,
   launchDiagnosticCode,
@@ -63,9 +67,32 @@ const DIAGNOSTIC_DIAL_CODES: { code: string; title: string; scope: string; note:
   },
 ];
 
+const UTILITIES = [
+  {
+    title: "GPS Speedometer",
+    subtitle: "Run, Cycle, Bike, Car & Train HUD with GPX/CSV export.",
+    route: "/motion" as const,
+    Icon: Navigation,
+  },
+  {
+    title: "Developer Toolbox",
+    subtitle: "20 offline tools: JSON, JWT (local decode), SHA-256, CIDR & more.",
+    route: "/dev-tools" as const,
+    Icon: Wrench,
+  },
+  {
+    title: "Advanced access & ADB guide",
+    subtitle: "Privilege boundaries, read-only commands & dumpsys importer.",
+    route: "/adb-guide" as const,
+    Icon: Terminal,
+  },
+];
+
 export default function ToolsScreen() {
   const { colors, icon, layout, radius, spacing, type } = useTheme();
   const matrix = useMemo(() => getIntentCapabilityMatrix(), []);
+  const [showShortcutDetails, setShowShortcutDetails] = useState(false);
+  const [codesExpanded, setCodesExpanded] = useState(false);
 
   const handleOpenDialCode = (code: string) => {
     const status = launchDiagnosticCode(code);
@@ -102,124 +129,253 @@ export default function ToolsScreen() {
     );
   };
 
+  const groupCardStyle = {
+    backgroundColor: colors.bgSurface,
+    borderWidth: 1,
+    borderColor: colors.borderHairline,
+    borderRadius: radius.card,
+    overflow: "hidden" as const,
+  };
+
   return (
     <ScreenShell>
-      <View style={{ gap: spacing.md }}>
-        <SectionHeader
-          title="Radio & engineering centre"
-          meta="Standard Android settings validated via resolveActivity()"
-        />
-
-        {matrix.length > 0 ? (
-          <View style={{ gap: spacing.sm }}>
-            {matrix.map((item) => (
-              <SettingsShortcutCard
-                key={item.id}
-                title={item.label}
-                description={item.fallbackNote}
-                statusLabel={item.supported ? "Available" : "Unavailable"}
-                statusTone={item.supported ? "success" : "warning"}
-                tierLabel={`Tier: ${item.tier === "settings_view" ? "Settings view" : "User modifiable"} · ${item.action}`}
-                leadingIcon={
-                  <SlidersHorizontal size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
-                }
-                onPress={() => handleShortcut(item.id, item.fallbackNote)}
-              />
-            ))}
-          </View>
-        ) : (
-          <EmptyState
-            title="Android settings shortcuts unavailable"
-            description="The NetPilotNetworkIntent TurboModule only resolves Android System Settings intents on Android devices."
-          />
-        )}
-
-        <SettingsShortcutCard
-          title="Android testing menu (optional best-effort)"
-          description="NetPilot cannot force LTE/5G bands or modify protected modem state. This tries standard RadioInfo, then dialer prefill."
-          statusLabel="Best effort"
-          statusTone="neutral"
-          tierLabel="Tier: Privileged / OEM-dependent"
-          leadingIcon={<Radio size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={handleBestEffortTestingMenu}
-        />
-      </View>
-
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Diagnostic dial codes" meta="Dialer prefill only · OEM-dependent" />
-        <View
-          style={{
-            backgroundColor: colors.bgSurface,
-            borderWidth: 1,
-            borderColor: colors.borderHairline,
-            borderRadius: radius.card,
-            overflow: "hidden",
-          }}
-        >
-          {DIAGNOSTIC_DIAL_CODES.map((entry, idx) => (
+      {/* Compact Utilities group */}
+      <View style={{ gap: spacing.xs + 2 }}>
+        <SectionHeader title="Utilities" meta="Local offline tools" />
+        <View style={groupCardStyle}>
+          {UTILITIES.map(({ title, subtitle, route, Icon }, idx) => (
             <TouchableOpacity
-              key={entry.code}
-              onPress={() => handleOpenDialCode(entry.code)}
+              key={route}
+              onPress={() => router.push(route)}
               accessibilityRole="button"
-              accessibilityLabel={`Prefill ${entry.title} code ${entry.code}`}
+              accessibilityLabel={title}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "space-between",
-                gap: spacing.sm,
-                minHeight: layout.touchTargetMin + 8,
+                gap: spacing.sm + 2,
+                minHeight: layout.touchTargetMin + 6,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.sm + 2,
-                borderBottomWidth: idx < DIAGNOSTIC_DIAL_CODES.length - 1 ? 1 : 0,
+                borderBottomWidth: idx < UTILITIES.length - 1 ? 1 : 0,
                 borderBottomColor: colors.borderHairline,
               }}
             >
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" }}>
-                  <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
-                    {entry.title}
-                  </Text>
-                  <StatusBadge label={entry.scope} tone="neutral" />
-                </View>
-                <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={2}>
-                  {entry.note}
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.bgElevated,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon size={icon.inline} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                  {title}
+                </Text>
+                <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                  {subtitle}
                 </Text>
               </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                <Text style={[type("captionMono"), { color: colors.accentPrimary }]}>{entry.code}</Text>
-                <Phone size={icon.inline - 2} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
-              </View>
+              <ChevronRight size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
             </TouchableOpacity>
           ))}
         </View>
       </View>
 
-      <View style={{ gap: spacing.md }}>
-        <SectionHeader title="Utilities" meta="Preserved tools and upcoming Stage 5 suite" />
-        <SettingsShortcutCard
-          title="GPS Speedometer"
-          description="Preserved Run, Cycle, Bike, Car & Train speedometer with HUD mirror and GPX/CSV trip export."
-          statusLabel="Available"
-          statusTone="success"
-          leadingIcon={<Navigation size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={() => router.push("/motion")}
-        />
-        <SettingsShortcutCard
-          title="Developer Toolbox (20 tools)"
-          description="JSON, Base64, URL, JWT (local decode only), SHA-256, UUID, regex, IP/CIDR, entropy, HTTP codes, and more."
-          statusLabel="Available"
-          statusTone="success"
-          leadingIcon={<Wrench size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={() => router.push("/dev-tools")}
-        />
-        <SettingsShortcutCard
-          title="Advanced access & ADB guide"
-          description="Privilege boundary table, copyable read-only commands, and validated dumpsys importer."
-          statusLabel="Available"
-          statusTone="success"
-          leadingIcon={<Terminal size={icon.row} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />}
-          onPress={() => router.push("/adb-guide")}
-        />
+      {/* Grouped Radio & Engineering Settings shortcuts */}
+      <View style={{ gap: spacing.xs + 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SectionHeader title="Radio & settings" meta="Validated via resolveActivity()" />
+          </View>
+          {matrix.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => setShowShortcutDetails((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={showShortcutDetails ? "Hide intent details" : "Show intent details"}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: 6,
+                borderRadius: radius.pill,
+                backgroundColor: showShortcutDetails ? colors.bgElevated : colors.bgSurface,
+                borderWidth: 1,
+                borderColor: colors.borderHairline,
+              }}
+            >
+              <Info size={13} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
+              <Text style={[type("caption"), { color: colors.textSecondary }]}>
+                {showShortcutDetails ? "Hide notes" : "Notes"}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={groupCardStyle}>
+          {/* Best-effort Testing / Radio info shortcut at top of group */}
+          <TouchableOpacity
+            onPress={handleBestEffortTestingMenu}
+            accessibilityRole="button"
+            accessibilityLabel="Android testing menu (optional best-effort)"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm + 2,
+              minHeight: layout.touchTargetMin + 4,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm + 2,
+              borderBottomWidth: matrix.length > 0 ? 1 : 0,
+              borderBottomColor: colors.borderHairline,
+            }}
+          >
+            <Radio size={icon.inline} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" }}>
+                <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                  Android testing menu
+                </Text>
+                <StatusBadge label="Best effort" tone="neutral" />
+              </View>
+              {showShortcutDetails ? (
+                <Text style={[type("caption"), { color: colors.textMuted }]}>
+                  NetPilot cannot force LTE/5G bands or modify protected modem state. Tries RadioInfo, then dialer
+                  prefill (*#*#4636#*#*). Tier: Privileged / OEM-dependent.
+                </Text>
+              ) : (
+                <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+                  RadioInfo or *#*#4636#*#* dialer fallback
+                </Text>
+              )}
+            </View>
+            <ChevronRight size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
+          </TouchableOpacity>
+
+          {matrix.length > 0 ? (
+            matrix.map((item, idx) => (
+              <TouchableOpacity
+                key={item.id}
+                onPress={() => handleShortcut(item.id, item.fallbackNote)}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.sm + 2,
+                  minHeight: layout.touchTargetMin,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm + 2,
+                  borderBottomWidth: idx < matrix.length - 1 ? 1 : 0,
+                  borderBottomColor: colors.borderHairline,
+                }}
+              >
+                <SlidersHorizontal size={icon.inline} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2 }}>
+                    <Text style={[type("bodyMedium"), { color: colors.textPrimary, flexShrink: 1 }]} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                  </View>
+                  {showShortcutDetails ? (
+                    <View style={{ gap: 2 }}>
+                      <Text style={[type("caption"), { color: colors.textMuted }]}>{item.fallbackNote}</Text>
+                      <Text style={[type("captionMono"), { color: colors.textSecondary }]}>
+                        {item.tier === "settings_view" ? "Settings view" : "User modifiable"} · {item.action}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <StatusBadge label={item.supported ? "Ready" : "N/A"} tone={item.supported ? "success" : "warning"} />
+                <ChevronRight size={icon.inline - 2} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
+              </TouchableOpacity>
+            ))
+          ) : (
+            <View style={{ padding: spacing.md }}>
+              <EmptyState
+                title="Android settings shortcuts unavailable"
+                description="NetPilotNetworkIntent only resolves Android System Settings intents on Android devices."
+              />
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Collapsible Diagnostic dial codes */}
+      <View style={{ gap: spacing.xs + 2 }}>
+        <TouchableOpacity
+          onPress={() => setCodesExpanded((prev) => !prev)}
+          accessibilityRole="button"
+          accessibilityLabel={codesExpanded ? "Collapse diagnostic dial codes" : "Expand diagnostic dial codes"}
+          style={{
+            ...groupCardStyle,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm + 4,
+            minHeight: layout.touchTargetMin,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm + 2, flex: 1, minWidth: 0 }}>
+            <Phone size={icon.inline} color={colors.textSecondary} strokeWidth={icon.strokeWidth} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[type("bodyMedium"), { color: colors.textPrimary }]}>Diagnostic dial codes</Text>
+              <Text style={[type("caption"), { color: colors.textMuted }]}>
+                {DIAGNOSTIC_DIAL_CODES.length} codes · Dialer prefill only · OEM-dependent
+              </Text>
+            </View>
+          </View>
+          {codesExpanded ? (
+            <ChevronUp size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
+          ) : (
+            <ChevronDown size={icon.inline} color={colors.textMuted} strokeWidth={icon.strokeWidth} />
+          )}
+        </TouchableOpacity>
+
+        {codesExpanded ? (
+          <View style={groupCardStyle}>
+            {DIAGNOSTIC_DIAL_CODES.map((entry, idx) => (
+              <TouchableOpacity
+                key={entry.code}
+                onPress={() => handleOpenDialCode(entry.code)}
+                accessibilityRole="button"
+                accessibilityLabel={`Prefill ${entry.title} code ${entry.code}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: spacing.sm,
+                  minHeight: layout.touchTargetMin + 4,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: spacing.sm + 2,
+                  borderBottomWidth: idx < DIAGNOSTIC_DIAL_CODES.length - 1 ? 1 : 0,
+                  borderBottomColor: colors.borderHairline,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, flexWrap: "wrap" }}>
+                    <Text style={[type("bodyMedium"), { color: colors.textPrimary }]} numberOfLines={1}>
+                      {entry.title}
+                    </Text>
+                    <StatusBadge label={entry.scope} tone="neutral" />
+                  </View>
+                  <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={2}>
+                    {entry.note}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                  <Text style={[type("captionMono"), { color: colors.accentPrimary }]}>{entry.code}</Text>
+                  <Phone size={icon.inline - 2} color={colors.accentPrimary} strokeWidth={icon.strokeWidth} />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
       </View>
     </ScreenShell>
   );
