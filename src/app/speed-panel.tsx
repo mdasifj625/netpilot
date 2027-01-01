@@ -15,7 +15,7 @@ import {
 import { SpeedHistoryChart } from "../features/speed/components/Charts";
 import { useSpeedViewModel, type HistoryFilter } from "../features/speed/useSpeedViewModel";
 import { useAppStore } from "../store/useAppStore";
-import { evaluateBufferbloatGrade, evaluateSpeedRating, getTargetMax } from "../utils/networkMath";
+import { evaluateBufferbloatGrade, evaluateSpeedRating, speedToGaugeRatio } from "../utils/networkMath";
 
 export default function SpeedPanelScreen() {
   const { colors, icon, layout, radius, spacing, type } = useTheme();
@@ -101,12 +101,14 @@ export default function SpeedPanelScreen() {
         <SignalGauge
           value={currentSpeed > 0 ? currentSpeed : null}
           min={0}
-          max={getTargetMax(currentSpeed)}
+          max={1000}
+          valueRatio={speedToGaugeRatio(currentSpeed)}
+          scaleLabels={["0", "10", "50", "250", "1G"]}
           unit="Mbps"
           label={phaseLabel}
           statusLabel={phaseLabel}
           tone={gaugeTone}
-          size={220}
+          size={236}
         />
 
         {isRunning ? (
@@ -140,6 +142,7 @@ export default function SpeedPanelScreen() {
           accessibilityRole="button"
           style={{
             minHeight: layout.touchTargetMin,
+            marginTop: spacing.xs,
             paddingHorizontal: spacing.xxxl,
             backgroundColor: isRunning ? colors.bgCanvas : colors.accentPrimary,
             borderWidth: isRunning ? 1 : 0,

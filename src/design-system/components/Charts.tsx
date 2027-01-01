@@ -13,6 +13,10 @@ export interface SignalGaugeProps {
   statusLabel?: string;
   tone?: "accent" | "success" | "warning" | "danger";
   size?: number;
+  /** Optional pre-mapped [0, 1] needle position (e.g. for non-linear speed scales). */
+  valueRatio?: number;
+  /** Optional custom scale labels placed evenly along the arc. */
+  scaleLabels?: string[];
 }
 
 // Precision matte instrument gauge — outer bezel, calibrated ticks, scale labels, sweep needle, zero glow slop.
@@ -25,6 +29,8 @@ export function SignalGauge({
   statusLabel,
   tone = "accent",
   size = 228,
+  valueRatio,
+  scaleLabels: customScaleLabels,
 }: SignalGaugeProps) {
   const { colors, type } = useTheme();
   const cx = size / 2;
@@ -33,7 +39,12 @@ export function SignalGauge({
   const startDeg = 135;
   const sweepDeg = 270;
   const safeSpan = Math.max(1e-6, max - min);
-  const ratio = value === null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(1, (value - min) / safeSpan));
+  const ratio =
+    valueRatio !== undefined && Number.isFinite(valueRatio)
+      ? Math.max(0, Math.min(1, valueRatio))
+      : value === null || !Number.isFinite(value)
+        ? 0
+        : Math.max(0, Math.min(1, (value - min) / safeSpan));
   const valueDeg = startDeg + sweepDeg * ratio;
 
   const pt = (radius: number, deg: number) => {
@@ -70,17 +81,24 @@ export function SignalGauge({
     };
   });
 
-  // 5 numeric scale labels along the inside of the dial
-  const scaleLabels = Array.from({ length: 5 }, (_, i) => {
-    const frac = i / 4;
+  // Numeric scale labels along the inside of the dial
+  const labelCount = customScaleLabels && customScaleLabels.length >= 2 ? customScaleLabels.length : 5;
+  const scaleLabels = Array.from({ length: labelCount }, (_, i) => {
+    const frac = i / (labelCount - 1);
     const deg = startDeg + frac * sweepDeg;
     const pos = pt(r - 27, deg);
     const val = min + frac * (max - min);
+    const text =
+      customScaleLabels && customScaleLabels[i] !== undefined
+        ? customScaleLabels[i]
+        : val >= 1000
+          ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}G`
+          : Math.round(val).toString();
     return {
       key: i,
       x: pos.x,
       y: pos.y + 3.5,
-      text: val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : Math.round(val).toString(),
+      text,
     };
   });
 
@@ -94,7 +112,7 @@ export function SignalGauge({
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${label}: ${display} ${unit}${statusLabel ? `, ${statusLabel}` : ""}`}
-      style={{ width: size, height: size * 0.9, alignItems: "center", justifyContent: "flex-end", paddingBottom: 6 }}
+      style={{ width: size, height: size, alignItems: "center", justifyContent: "flex-end", paddingBottom: 14 }}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: "absolute", top: 0 }}>
         {/* Subtle matte outer bezel */}
