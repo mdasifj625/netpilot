@@ -115,6 +115,7 @@ netpilot/
 | **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | 5-tab layered architecture, Mermaid data-flow diagram, TurboModule migration table |
 | **[DATABASE.md](docs/DATABASE.md)** | `netpilot.db` 14-table ERD, versioned migrations, 30-day retention, backup validation |
 | **[UI_UX.md](docs/UI_UX.md)** | Anti-slop rules, Dark/AMOLED/Light tokens, typography, 14 reusable components, a11y |
+| **[ANDROID_NATIVE.md](docs/ANDROID_NATIVE.md)** | Pure Kotlin TurboModule specs, API guards, lifecycle cleanup, and migration table |
 | **[AGENTS.md](AGENTS.md)** | Mandatory engineering rules, folder boundaries, stage checkpoint protocol |
 
 ### Architecture Decision Records (`docs/ADR/`)
@@ -136,7 +137,7 @@ netpilot/
 | **[CONTRIBUTING.md](docs/CONTRIBUTING.md)** | PR workflow, coding standards & contribution guidelines |
 | **[CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md)** | Community standards (Contributor Covenant 2.1) |
 
-*Planned docs added in upcoming stages: `ANDROID_NATIVE.md`, `PERMISSIONS.md`, `TESTING.md`, `COMPATIBILITY.md`, `MONITORING.md`, `SPEED_TEST.md`, `PERFORMANCE.md`, and `BUILD_RELEASE.md`.*
+*Planned docs added in upcoming stages: `PERMISSIONS.md`, `TESTING.md`, `COMPATIBILITY.md`, `MONITORING.md`, `SPEED_TEST.md`, `PERFORMANCE.md`, and `BUILD_RELEASE.md`.*
 
 ---
 

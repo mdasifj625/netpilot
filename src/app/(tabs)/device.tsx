@@ -1,17 +1,30 @@
 import React, { useState } from "react";
-import { View } from "react-native";
-import * as Device from "expo-device";
-import { DeviceInfoCard, EmptyState, ScreenShell, SectionHeader, SegmentedControl } from "../../design-system";
+import { RefreshControl } from "react-native";
+import { EmptyState, ErrorState, LoadingState, ScreenShell, SegmentedControl, useTheme } from "../../design-system";
+import { BatteryPanel } from "../../features/device/components/BatteryPanel";
+import { HardwarePanel } from "../../features/device/components/HardwarePanel";
+import { SystemPanel } from "../../features/device/components/SystemPanel";
+import { useDeviceViewModel } from "../../features/device/useDeviceViewModel";
 
 type DeviceSegment = "hardware" | "battery" | "system" | "sensors";
 
 export default function DeviceScreen() {
+  const { colors } = useTheme();
   const [segment, setSegment] = useState<DeviceSegment>("hardware");
-  const [capturedAt] = useState<number>(() => Date.now());
-  const totalRamGb = Device.totalMemory ? `${(Device.totalMemory / 1024 / 1024 / 1024).toFixed(2)} GB` : null;
+  const { deviceResult, batteryResult, isRefreshing, handleRefresh, handleCopy } = useDeviceViewModel();
 
   return (
-    <ScreenShell>
+    <ScreenShell
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          tintColor={colors.accentPrimary}
+          colors={[colors.accentPrimary]}
+          progressBackgroundColor={colors.bgSurface}
+        />
+      }
+    >
       <SegmentedControl<DeviceSegment>
         accessibilityLabel="Device diagnostic sections"
         value={segment}
@@ -25,50 +38,54 @@ export default function DeviceScreen() {
       />
 
       {segment === "hardware" ? (
-        <View style={{ gap: spacingSafe() }}>
-          <SectionHeader
-            title="Hardware inventory"
-            meta="Full SoC, display, Camera2 & codec module arrives in Stage 2"
+        deviceResult === null ? (
+          <LoadingState label="Reading device hardware" rows={4} />
+        ) : deviceResult.status === "ok" ? (
+          <HardwarePanel snapshot={deviceResult.data} onCopy={handleCopy} />
+        ) : deviceResult.reason === "error" ? (
+          <ErrorState message={deviceResult.message} onRetry={handleRefresh} />
+        ) : (
+          <EmptyState
+            title="Hardware diagnostics unavailable"
+            description={deviceResult.message}
+            actionLabel="Retry"
+            onAction={handleRefresh}
           />
-          <DeviceInfoCard
-            title="Device summary"
-            sourceNote="Reported"
-            timestamp={capturedAt}
-            rows={[
-              { label: "Manufacturer", value: Device.manufacturer },
-              { label: "Brand", value: Device.brand },
-              { label: "Model", value: Device.modelName },
-              { label: "Design / codename", value: Device.designName },
-              { label: "Total RAM", value: totalRamGb },
-              { label: "Device class", value: Device.isDevice ? "Physical hardware" : "Emulator / virtual" },
-              { label: "Available RAM / storage", value: null, unavailableReason: "Stage 2 TurboModule" },
-              { label: "CPU clusters / GPU", value: null, unavailableReason: "Stage 2 TurboModule" },
-            ]}
-          />
-        </View>
+        )
       ) : null}
 
       {segment === "battery" ? (
-        <EmptyState
-          title="Battery diagnostics scheduled for Stage 2"
-          description="Will read real BatteryManager and ACTION_BATTERY_CHANGED values (level, current, voltage, power, temperature, technology, health). Capacity estimates will be clearly marked as estimates."
-        />
+        batteryResult === null ? (
+          <LoadingState label="Reading battery state" rows={3} />
+        ) : batteryResult.status === "ok" ? (
+          <BatteryPanel snapshot={batteryResult.data} />
+        ) : batteryResult.reason === "error" ? (
+          <ErrorState message={batteryResult.message} onRetry={handleRefresh} />
+        ) : (
+          <EmptyState
+            title="Battery diagnostics unavailable"
+            description={batteryResult.message}
+            actionLabel="Retry"
+            onAction={handleRefresh}
+          />
+        )
       ) : null}
 
       {segment === "system" ? (
-        <DeviceInfoCard
-          title="Android OS summary"
-          sourceNote="Reported"
-          timestamp={capturedAt}
-          rows={[
-            { label: "OS name", value: Device.osName },
-            { label: "OS version", value: Device.osVersion },
-            { label: "API level", value: Device.platformApiLevel },
-            { label: "Build ID", value: Device.osBuildId },
-            { label: "Internal build ID", value: Device.osInternalBuildId },
-            { label: "Security patch / kernel", value: null, unavailableReason: "Stage 2 TurboModule" },
-          ]}
-        />
+        deviceResult === null ? (
+          <LoadingState label="Reading Android system info" rows={4} />
+        ) : deviceResult.status === "ok" ? (
+          <SystemPanel snapshot={deviceResult.data} onCopy={handleCopy} />
+        ) : deviceResult.reason === "error" ? (
+          <ErrorState message={deviceResult.message} onRetry={handleRefresh} />
+        ) : (
+          <EmptyState
+            title="System information unavailable"
+            description={deviceResult.message}
+            actionLabel="Retry"
+            onAction={handleRefresh}
+          />
+        )
       ) : null}
 
       {segment === "sensors" ? (
@@ -79,8 +96,4 @@ export default function DeviceScreen() {
       ) : null}
     </ScreenShell>
   );
-}
-
-function spacingSafe(): number {
-  return 16;
 }

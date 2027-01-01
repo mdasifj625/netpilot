@@ -1,0 +1,16 @@
+{
+  "name": "@netpilot/device-diagnostics",
+  "version": "2.0.0",
+  "description": "Pure React Native TurboModule for Android hardware, system, capability, and battery diagnostics.",
+  "main": "index.ts",
+  "react-native": "index.ts",
+  "types": "index.ts",
+  "codegenConfig": {
+    "name": "NetPilotDeviceDiagnosticsSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.superhero.netpilot.device"
+    }
+  }
+}
