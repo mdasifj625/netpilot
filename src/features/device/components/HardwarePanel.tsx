@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { DataTable, DeviceInfoCard, EmptyState, SectionHeader, StatusBadge, useTheme } from "../../../design-system";
+import { DataTable, EmptyState, SectionHeader, StatusBadge, useTheme } from "../../../design-system";
 import type { NativeDeviceSnapshot } from "../../../infrastructure/native/deviceDiagnostics";
 import { formatRelativeAge } from "../../../shared/result";
 import { computeUsageRatio, formatCpuFreq, formatStorageGb, getThermalTone } from "../deviceFormatters";
@@ -224,6 +224,275 @@ function CompactPlatformCard({
   );
 }
 
+function CompactProcessorCard({
+  snapshot,
+  onCopy,
+}: {
+  snapshot: NativeDeviceSnapshot;
+  onCopy: (label: string, value: string) => void;
+}) {
+  const { colors, radius, spacing, type } = useTheme();
+  const abis = snapshot.supportedAbis.join(", ");
+  const lowMemLabel = snapshot.lowMemory === null ? "—" : snapshot.lowMemory ? "Yes" : "No";
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.bgSurface,
+        borderWidth: 1,
+        borderColor: colors.borderHairline,
+        borderRadius: radius.card,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderHairline,
+        }}
+      >
+        <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Processor summary</Text>
+        <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+          {`Reported · ${formatRelativeAge(snapshot.timestamp)}`}
+        </Text>
+      </View>
+
+      {/* Row 1: Architecture | ABIs */}
+      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+        <TouchableOpacity
+          disabled={!snapshot.cpuArch}
+          onPress={() => snapshot.cpuArch && onCopy("Architecture", snapshot.cpuArch)}
+          style={{
+            flex: 0.9,
+            minWidth: 0,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            gap: 1,
+            borderRightWidth: 1,
+            borderColor: colors.borderHairline,
+          }}
+        >
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            Architecture
+          </Text>
+          <Text
+            style={[type("monoValue"), { color: snapshot.cpuArch ? colors.textPrimary : colors.textMuted }]}
+            numberOfLines={1}
+          >
+            {snapshot.cpuArch ?? "Not exposed"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          disabled={!abis}
+          onPress={() => abis && onCopy("Supported ABIs", abis)}
+          style={{
+            flex: 1.3,
+            minWidth: 0,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            gap: 1,
+          }}
+        >
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            Supported ABIs
+          </Text>
+          <Text
+            style={[type("captionMono"), { color: abis ? colors.textPrimary : colors.textMuted }]}
+            numberOfLines={1}
+            ellipsizeMode="middle"
+          >
+            {abis || "Unavailable"}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Row 2: 3-column strip (RAM | Storage | Low-mem) */}
+      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+        {[
+          { label: "Total RAM", value: formatStorageGb(snapshot.totalRamBytes, 2) ?? "—" },
+          { label: "Storage", value: formatStorageGb(snapshot.storageTotalBytes, 1) ?? "—" },
+          { label: "Low-mem", value: lowMemLabel },
+        ].map((item, idx) => (
+          <View
+            key={item.label}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+              borderRightWidth: idx < 2 ? 1 : 0,
+              borderColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              {item.label}
+            </Text>
+            <Text
+              style={[type("monoValue"), { color: item.value === "—" ? colors.textMuted : colors.textPrimary }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {item.value}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Row 3: Honest CPU % note */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs + 2,
+        }}
+      >
+        <Text style={[type("caption"), { color: colors.textMuted }]}>Real-time CPU %</Text>
+        <Text style={[type("caption"), { color: colors.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+          Restricted by Android SELinux
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function CompactDisplayCard({ snapshot }: { snapshot: NativeDeviceSnapshot }) {
+  const { colors, radius, spacing, type } = useTheme();
+  const rates =
+    snapshot.supportedRefreshRatesHz.length > 0
+      ? snapshot.supportedRefreshRatesHz.map((r) => `${r.toFixed(0)} Hz`).join(", ")
+      : "Unavailable";
+  const hdr = snapshot.hdrTypes.length > 0 ? snapshot.hdrTypes.join(", ") : "None reported";
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.bgSurface,
+        borderWidth: 1,
+        borderColor: colors.borderHairline,
+        borderRadius: radius.card,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.borderHairline,
+        }}
+      >
+        <Text style={[type("sectionTitle"), { color: colors.textPrimary }]}>Display</Text>
+        <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+          {`Reported · ${formatRelativeAge(snapshot.timestamp)}`}
+        </Text>
+      </View>
+
+      {/* Row 1: 3-column metrics strip */}
+      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+        {[
+          { label: "Resolution", value: `${snapshot.displayWidthPx}×${snapshot.displayHeightPx}` },
+          { label: "Density", value: `${snapshot.displayDensityDpi} dpi` },
+          { label: "Refresh", value: `${snapshot.refreshRateHz.toFixed(1)} Hz` },
+        ].map((item, idx) => (
+          <View
+            key={item.label}
+            style={{
+              flex: idx === 0 ? 1.25 : 1,
+              minWidth: 0,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              gap: 1,
+              borderRightWidth: idx < 2 ? 1 : 0,
+              borderColor: colors.borderHairline,
+            }}
+          >
+            <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+              {item.label}
+            </Text>
+            <Text style={[type("monoValue"), { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+              {item.value}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Row 2: Supported rates | Widevine DRM */}
+      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderHairline }}>
+        <View
+          style={{
+            flex: 1.3,
+            minWidth: 0,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            gap: 1,
+            borderRightWidth: 1,
+            borderColor: colors.borderHairline,
+          }}
+        >
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            Supported rates
+          </Text>
+          <Text style={[type("captionMono"), { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="tail">
+            {rates}
+          </Text>
+        </View>
+        <View
+          style={{
+            flex: 0.9,
+            minWidth: 0,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            gap: 1,
+          }}
+        >
+          <Text style={[type("caption"), { color: colors.textMuted }]} numberOfLines={1}>
+            Widevine DRM
+          </Text>
+          <Text
+            style={[type("monoValue"), { color: snapshot.widevineLevel ? colors.textPrimary : colors.textMuted }]}
+            numberOfLines={1}
+          >
+            {snapshot.widevineLevel ?? "Unavailable"}
+          </Text>
+        </View>
+      </View>
+
+      {/* Row 3: HDR capabilities + scale factor */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs + 2,
+        }}
+      >
+        <Text style={[type("caption"), { color: colors.textMuted, flexShrink: 1 }]} numberOfLines={1}>
+          {`HDR: ${hdr}`}
+        </Text>
+        <Text style={[type("captionMono"), { color: colors.textSecondary, flexShrink: 0 }]}>
+          {`${snapshot.displayDensity.toFixed(2)}× scale`}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
   const { colors, spacing, type } = useTheme();
 
@@ -266,24 +535,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
           </View>
         </View>
 
-        <DeviceInfoCard
-          title="Processor summary"
-          sourceNote="Reported"
-          timestamp={snapshot.timestamp}
-          onCopy={onCopy}
-          rows={[
-            { label: "Architecture", value: snapshot.cpuArch, unavailableReason: "Not exposed" },
-            { label: "Supported ABIs", value: snapshot.supportedAbis.join(", ") },
-            { label: "Total RAM", value: formatStorageGb(snapshot.totalRamBytes, 2) },
-            { label: "Low-memory flag", value: snapshot.lowMemory === null ? null : snapshot.lowMemory ? "Yes" : "No" },
-            { label: "Internal storage", value: formatStorageGb(snapshot.storageTotalBytes, 1) },
-            {
-              label: "Real-time CPU %",
-              value: null,
-              unavailableReason: "Restricted by Android SELinux",
-            },
-          ]}
-        />
+        <CompactProcessorCard snapshot={snapshot} onCopy={onCopy} />
 
         {snapshot.cpuFrequencies.length > 0 ? (
           <DataTable
@@ -317,33 +569,7 @@ export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
         </Text>
       </View>
 
-      <DeviceInfoCard
-        title="Display"
-        sourceNote="Reported"
-        timestamp={snapshot.timestamp}
-        rows={[
-          { label: "Resolution", value: `${snapshot.displayWidthPx} × ${snapshot.displayHeightPx} px` },
-          { label: "Density", value: `${snapshot.displayDensityDpi} dpi (${snapshot.displayDensity.toFixed(2)}×)` },
-          { label: "Active refresh rate", value: `${snapshot.refreshRateHz.toFixed(1)} Hz` },
-          {
-            label: "Supported refresh rates",
-            value:
-              snapshot.supportedRefreshRatesHz.length > 0
-                ? snapshot.supportedRefreshRatesHz.map((r) => `${r.toFixed(0)} Hz`).join(", ")
-                : null,
-          },
-          {
-            label: "HDR capabilities",
-            value: snapshot.hdrTypes.length > 0 ? snapshot.hdrTypes.join(", ") : null,
-            unavailableReason: "None reported",
-          },
-          {
-            label: "Widevine DRM level",
-            value: snapshot.widevineLevel,
-            unavailableReason: "Unavailable",
-          },
-        ]}
-      />
+      <CompactDisplayCard snapshot={snapshot} />
 
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title="Camera2 lenses" meta="Characteristics only — no camera permission required" />
