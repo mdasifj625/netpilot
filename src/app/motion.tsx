@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AlertTriangle,
@@ -28,7 +29,6 @@ import {
 } from "lucide-react-native";
 import { ScreenShell, SectionHeader, StatusBadge, useTheme } from "../design-system";
 import { MotionGauge } from "../features/motion/components/MotionGauge";
-import { Sparkline } from "../features/speed/components/Charts";
 import { useMotionViewModel } from "../features/motion/useMotionViewModel";
 import { type MotionTripFilter } from "../database/motionTripsRepo";
 import {
@@ -66,6 +66,7 @@ const FILTER_OPTIONS: { id: MotionTripFilter; label: string }[] = [
 
 export default function MotionScreen() {
   const { colors, icon, layout, radius, spacing, type } = useTheme();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [isHudMirrored, setIsHudMirrored] = useState(false);
 
@@ -123,11 +124,30 @@ export default function MotionScreen() {
   );
   const speedRatio = valueToTicksRatio(displaySpeed, ticks);
 
-  const sparkData = useMemo(
-    () => snapshot.speedSamplesMps.map((s) => convertSpeed(s, unit)),
-    [snapshot.speedSamplesMps, unit]
-  );
-  const sparkMax = useMemo(() => Math.max(ticks[Math.floor(ticks.length / 2)] || 10, ...sparkData), [ticks, sparkData]);
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={() => setIsHudMode(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Open fullscreen HUD mode"
+          style={{
+            minHeight: 36,
+            paddingHorizontal: spacing.md,
+            borderRadius: radius.pill,
+            backgroundColor: colors.bgSurface,
+            borderWidth: 1,
+            borderColor: colors.accentPrimary,
+            alignItems: "center",
+            justifyContent: "center",
+            marginRight: spacing.xs,
+          }}
+        >
+          <Text style={[type("caption"), { color: colors.accentPrimary, fontWeight: "700" }]}>HUD</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, setIsHudMode, colors.bgSurface, colors.accentPrimary, radius.pill, spacing.md, spacing.xs, type]);
 
   const subLabel = snapshot.isAutoPaused
     ? "Auto-paused · Waiting for motion"
@@ -149,76 +169,51 @@ export default function MotionScreen() {
 
   return (
     <ScreenShell edges={["bottom", "left", "right"]}>
-      {/* Mode rail + HUD trigger */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: spacing.xs + 2, paddingRight: spacing.xs }}
-          style={{ flex: 1 }}
-        >
-          {MOTION_MODE_LIST.map((p) => {
-            const active = mode === p.id;
-            const maxTick = p.ticksByUnit[unit][p.ticksByUnit[unit].length - 1];
-            return (
-              <TouchableOpacity
-                key={p.id}
-                onPress={() => handleSelectMode(p.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs + 2,
-                  paddingHorizontal: spacing.md,
-                  minHeight: layout.touchTargetMin - 4,
-                  borderRadius: radius.control,
-                  backgroundColor: active ? colors.accentSoft : colors.bgSurface,
-                  borderWidth: 1,
-                  borderColor: active ? colors.accentPrimary : colors.borderHairline,
-                }}
-              >
-                <ModeIcon
-                  mode={p.id}
-                  size={icon.inline - 2}
-                  color={active ? colors.accentPrimary : colors.textSecondary}
-                />
-                <View>
-                  <Text
-                    style={[
-                      type("caption"),
-                      { color: active ? colors.accentPrimary : colors.textPrimary, fontWeight: "600" },
-                    ]}
-                  >
-                    {p.label}
-                  </Text>
-                  <Text style={[type("captionMono"), { color: colors.textMuted }]}>
-                    {maxTick} {unitLabel}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <TouchableOpacity
-          onPress={() => setIsHudMode(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Open fullscreen HUD mode"
-          style={{
-            minHeight: layout.touchTargetMin - 4,
-            paddingHorizontal: spacing.md,
-            borderRadius: radius.control,
-            backgroundColor: colors.bgSurface,
-            borderWidth: 1,
-            borderColor: colors.accentPrimary,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text style={[type("caption"), { color: colors.accentPrimary, fontWeight: "700" }]}>HUD</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Mode rail */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs + 2 }}>
+        {MOTION_MODE_LIST.map((p) => {
+          const active = mode === p.id;
+          const maxTick = p.ticksByUnit[unit][p.ticksByUnit[unit].length - 1];
+          return (
+            <TouchableOpacity
+              key={p.id}
+              onPress={() => handleSelectMode(p.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.xs + 2,
+                paddingHorizontal: spacing.md,
+                minHeight: layout.touchTargetMin - 4,
+                borderRadius: radius.control,
+                backgroundColor: active ? colors.accentSoft : colors.bgSurface,
+                borderWidth: 1,
+                borderColor: active ? colors.accentPrimary : colors.borderHairline,
+              }}
+            >
+              <ModeIcon
+                mode={p.id}
+                size={icon.inline - 2}
+                color={active ? colors.accentPrimary : colors.textSecondary}
+              />
+              <View>
+                <Text
+                  style={[
+                    type("caption"),
+                    { color: active ? colors.accentPrimary : colors.textPrimary, fontWeight: "600" },
+                  ]}
+                >
+                  {p.label}
+                </Text>
+                <Text style={[type("captionMono"), { color: colors.textMuted }]}>
+                  {maxTick} {unitLabel}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {/* Permission / GPS Disabled Banners */}
       {locationGranted === false ? (
@@ -321,30 +316,6 @@ export default function MotionScreen() {
           subLabel={subLabel}
           subLabelTone={subLabelTone}
         />
-
-        {/* Compact live sparkline when recording or samples exist */}
-        {sparkData.length >= 2 || isRecording ? (
-          <View
-            style={{
-              width: "100%",
-              maxWidth: 260,
-              height: 40,
-              borderRadius: radius.control,
-              backgroundColor: colors.bgSubtle,
-              borderWidth: 1,
-              borderColor: colors.borderHairline,
-              alignItems: "center",
-              justifyContent: "center",
-              paddingHorizontal: spacing.sm,
-            }}
-          >
-            {sparkData.length >= 2 ? (
-              <Sparkline data={sparkData} color={colors.accentPrimary} max={sparkMax} />
-            ) : (
-              <Text style={[type("caption"), { color: colors.textMuted }]}>Tracking live GPS motion…</Text>
-            )}
-          </View>
-        ) : null}
 
         {/* Recording controls */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xs }}>
