@@ -45,7 +45,7 @@ function ThemedStack() {
         <Stack.Screen name="privacy" options={{ ...headerOptions, headerTitle: "Privacy centre" }} />
         <Stack.Screen name="manual" options={{ ...headerOptions, headerTitle: "User manual" }} />
         <Stack.Screen name="about" options={{ ...headerOptions, headerTitle: "About NetPilot" }} />
-        <Stack.Screen name="motion" options={{ headerShown: false }} />
+        <Stack.Screen name="motion" options={{ ...headerOptions, headerTitle: "GPS Speedometer" }} />
         <Stack.Screen name="wifi-panel" options={{ ...headerOptions, headerTitle: "Wi-Fi & LAN" }} />
         <Stack.Screen name="speed-panel" options={{ ...headerOptions, headerTitle: "Speed test" }} />
         <Stack.Screen name="dev-tools" options={{ ...headerOptions, headerTitle: "Developer toolbox" }} />
