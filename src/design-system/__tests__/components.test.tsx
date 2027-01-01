@@ -24,7 +24,8 @@ describe("NetPilot design system tokens and required components", () => {
     expect(COLOR_PALETTES.dark.accentPrimary).toBe("#4DA3FF");
     expect(COLOR_PALETTES.dark.statusSuccess).toBe("#22C55E");
     expect(COLOR_PALETTES.dark.statusWarning).toBe("#F59E0B");
-    expect(COLOR_PALETTES.dark.statusDanger).toBe("#EF4444");
+    // Adjusted from Section 20 #EF4444 (4.11:1 on dangerSoft) to #F87171 (5.40:1) for WCAG AA compliance.
+    expect(COLOR_PALETTES.dark.statusDanger).toBe("#F87171");
     expect(COLOR_PALETTES.dark.textPrimary).toBe("#F1F5F9");
     expect(COLOR_PALETTES.dark.textSecondary).toBe("#94A3B8");
   });

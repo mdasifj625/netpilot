@@ -14,6 +14,9 @@ export interface ColorTokens {
   textOnAccent: string;
   accentPrimary: string;
   accentSoft: string;
+  switchTrackOff: string;
+  switchThumbOn: string;
+  switchThumbOff: string;
   statusSuccess: string;
   statusSuccessSoft: string;
   statusWarning: string;
@@ -36,16 +39,19 @@ export const DARK_COLORS: ColorTokens = {
   borderStrong: "#344256",
   textPrimary: "#F1F5F9",
   textSecondary: "#94A3B8",
-  textMuted: "#748399",
+  textMuted: "#8292A8",
   textOnAccent: "#07111F",
   accentPrimary: "#4DA3FF",
-  accentSoft: "rgba(77, 163, 255, 0.14)",
+  accentSoft: "rgba(77, 163, 255, 0.12)",
+  switchTrackOff: "#243041",
+  switchThumbOn: "#FFFFFF",
+  switchThumbOff: "#94A3B8",
   statusSuccess: "#22C55E",
-  statusSuccessSoft: "rgba(34, 197, 94, 0.14)",
+  statusSuccessSoft: "rgba(34, 197, 94, 0.12)",
   statusWarning: "#F59E0B",
-  statusWarningSoft: "rgba(245, 158, 11, 0.14)",
-  statusDanger: "#EF4444",
-  statusDangerSoft: "rgba(239, 68, 68, 0.14)",
+  statusWarningSoft: "rgba(245, 158, 11, 0.12)",
+  statusDanger: "#F87171",
+  statusDangerSoft: "rgba(248, 113, 113, 0.12)",
   chartPrimary: "#4DA3FF",
   chartSecondary: "#94A3B8",
   chartGrid: "#1E2937",
@@ -60,6 +66,7 @@ export const AMOLED_COLORS: ColorTokens = {
   bgSubtle: "#070A0E",
   borderHairline: "#1E2836",
   borderStrong: "#2E3B4E",
+  switchTrackOff: "#1E2836",
 };
 
 export const LIGHT_COLORS: ColorTokens = {
@@ -73,15 +80,18 @@ export const LIGHT_COLORS: ColorTokens = {
   textSecondary: "#475569",
   textMuted: "#5E6B7E",
   textOnAccent: "#FFFFFF",
-  accentPrimary: "#1A6BD4",
-  accentSoft: "rgba(26, 107, 212, 0.12)",
-  statusSuccess: "#15803D",
-  statusSuccessSoft: "rgba(21, 128, 61, 0.12)",
-  statusWarning: "#B45309",
-  statusWarningSoft: "rgba(180, 83, 9, 0.12)",
+  accentPrimary: "#155DB8",
+  accentSoft: "rgba(21, 93, 184, 0.09)",
+  switchTrackOff: "#CBD5E1",
+  switchThumbOn: "#FFFFFF",
+  switchThumbOff: "#FFFFFF",
+  statusSuccess: "#126932",
+  statusSuccessSoft: "rgba(18, 105, 50, 0.10)",
+  statusWarning: "#92400E",
+  statusWarningSoft: "rgba(146, 64, 14, 0.10)",
   statusDanger: "#B91C1C",
-  statusDangerSoft: "rgba(185, 28, 28, 0.12)",
-  chartPrimary: "#1A6BD4",
+  statusDangerSoft: "rgba(185, 28, 28, 0.10)",
+  chartPrimary: "#155DB8",
   chartSecondary: "#64748B",
   chartGrid: "#E2E8F0",
   chartAxis: "#94A3B8",

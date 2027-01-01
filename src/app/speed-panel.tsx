@@ -149,7 +149,7 @@ export default function SpeedPanelScreen() {
             justifyContent: "center",
           }}
         >
-          <Text style={[type("label"), { color: isRunning ? colors.textPrimary : "#FFFFFF" }]}>
+          <Text style={[type("label"), { color: isRunning ? colors.textPrimary : colors.textOnAccent }]}>
             {isRunning ? "Cancel test" : status === "error" ? "Retry test" : "Start test"}
           </Text>
         </TouchableOpacity>
@@ -357,8 +357,8 @@ export default function SpeedPanelScreen() {
               <Switch
                 value={settings.isMultiConnection}
                 onValueChange={handleToggleMultiConnection}
-                trackColor={{ false: colors.bgElevated, true: colors.accentPrimary }}
-                thumbColor={settings.isMultiConnection ? colors.textPrimary : colors.textMuted}
+                trackColor={{ false: colors.switchTrackOff, true: colors.accentPrimary }}
+                thumbColor={settings.isMultiConnection ? colors.switchThumbOn : colors.switchThumbOff}
               />
             </View>
             <View style={{ flexDirection: "row", gap: spacing.sm }}>

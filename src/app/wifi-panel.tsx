@@ -585,10 +585,10 @@ export default function WifiPanelScreen() {
             >
               <Network
                 size={icon.inline}
-                color={isLanScanning ? colors.textPrimary : "#FFFFFF"}
+                color={isLanScanning ? colors.textPrimary : colors.textOnAccent}
                 strokeWidth={icon.strokeWidth}
               />
-              <Text style={[type("label"), { color: isLanScanning ? colors.textPrimary : "#FFFFFF" }]}>
+              <Text style={[type("label"), { color: isLanScanning ? colors.textPrimary : colors.textOnAccent }]}>
                 {isLanScanning ? "Cancel scan" : "Start LAN discovery"}
               </Text>
             </TouchableOpacity>

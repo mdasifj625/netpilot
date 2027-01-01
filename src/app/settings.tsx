@@ -78,8 +78,8 @@ function SettingsToggleRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: colors.bgElevated, true: colors.accentPrimary }}
-        thumbColor={value ? colors.textPrimary : colors.textMuted}
+        trackColor={{ false: colors.switchTrackOff, true: colors.accentPrimary }}
+        thumbColor={value ? colors.switchThumbOn : colors.switchThumbOff}
       />
     </View>
   );
@@ -344,7 +344,7 @@ export default function SettingsScreen() {
                 justifyContent: "center",
               }}
             >
-              <Text style={[type("label"), { color: "#FFFFFF" }]}>Save</Text>
+              <Text style={[type("label"), { color: colors.textOnAccent }]}>Save</Text>
             </TouchableOpacity>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs + 2, marginTop: spacing.xs }}>
@@ -528,7 +528,7 @@ export default function SettingsScreen() {
               justifyContent: "center",
             }}
           >
-            <Text style={[type("label"), { color: "#FFFFFF" }]}>Save endpoints</Text>
+            <Text style={[type("label"), { color: colors.textOnAccent }]}>Save endpoints</Text>
           </TouchableOpacity>
           {isCustomServer ? (
             <TouchableOpacity
