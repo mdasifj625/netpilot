@@ -41,14 +41,14 @@ For subsequent JS-only sessions, run `yarn dev` (`expo start --dev-client`) or `
 | `yarn apk:release` | Build `armeabi-v7a`, `arm64-v8a` & universal release APKs via Gradle |
 | `yarn web` | Run web preview (mock telemetry, no native speed engine) |
 | `yarn prebuild` / `yarn prebuild:clean` | Generate Android native project (`--platform android`) |
-| `yarn sync:manual` | Regenerate `src/content/userManual.ts` from `docs/USER_MANUAL.md` |
+| `yarn docs:sync` | Regenerate `src/content/userManual.ts` from `docs/USER_MANUAL.md` |
 | `yarn typecheck` | Run strict `tsc --noEmit` |
 | `yarn test` | Run unit tests via `node --test src/utils/__tests__/*.test.ts` |
 | `yarn lint` | Read-only check: `typecheck` + `eslint` + `ktlint` |
 | `yarn lint:js:fix` | Auto-fix ESLint issues in `src/` |
 | `yarn format` | Format TS/TSX/JS/JSON/MJS (Prettier) and Kotlin (`ktlint -F`) |
 | `yarn format:check` | Read-only Prettier + `ktlint` check |
-| `yarn verify` | Full CI gate (`sync:manual:check` + `lint` + `format:check` + `test`) |
+| `yarn verify` | Full CI gate (`docs:sync` drift check + `typecheck` + `lint` + `format:check` + `test`) |
 | `yarn fix` | Auto-sync manual, fix ESLint, and format JS/TS/Kotlin |
 | `yarn logs` | Stream filtered `adb logcat` for all NetPilot Kotlin modules |
 | `yarn clean` | Remove `.expo`, `dist`, `android/app/build`, `modules/*/android/build`, and `ios` caches |
@@ -95,7 +95,7 @@ adb logcat *:S CellularDiagnostics:D WifiAnalyzer:D LanScanner:D NetworkSpeed:D 
 ## CI/CD & Automated Releases
 
 ### CI (`.github/workflows/ci.yml`)
-Runs on every push and PR to `main`: `yarn install --frozen-lockfile` and `yarn verify` (`sync:manual:check`, `typecheck`, `eslint`, `prettier --check`, `ktlint`, and `yarn test`).
+Runs on every push and PR to `main`: `yarn install --frozen-lockfile` and `yarn verify` (`docs:sync` drift check, `typecheck`, `eslint`, `ktlint`, `prettier --check`, and `yarn test`).
 
 ### Release Pipeline (`.github/workflows/release.yml`)
 Triggered on `v*` tags (or manually via `workflow_dispatch`). `plugins/withAbiSplits.js` configures `armeabi-v7a` and `arm64-v8a` only (skipping `x86`/`x86_64` to cut build times in half), emitting **3 APKs** with ProGuard/R8 shrinking enabled:
@@ -117,7 +117,7 @@ To generate a fresh keystore locally, run `./generate_keystore.sh`, upload the 4
 ### Release Checklist
 1. Confirm `main` is green in CI.
 2. Bump `version` in `package.json` and `app.json`.
-3. Update `docs/USER_MANUAL.md` if user-facing behavior changed and run `yarn sync:manual`.
+3. Update `docs/USER_MANUAL.md` if user-facing behavior changed and run `yarn docs:sync`.
 4. Commit, tag, and push:
    ```bash
    git tag -a v<version> -m "NetPilot v<version>" && git push origin main v<version>

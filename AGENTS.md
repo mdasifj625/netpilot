@@ -48,11 +48,10 @@ maestro/                     # End-to-end Maestro flows (12 required flows)
 
 ## Verification Commands
 
-- `yarn verify` — Full JS/TS/Kotlin static & test gate (`sync:manual:check`, `typecheck`, `lint:js`, `lint:kt`, `format:js:check`, `test`).
-- `yarn android:debug` / `./gradlew assembleDebug` — Android debug APK compilation.
-- `./gradlew testDebugUnitTest` — Kotlin JUnit unit tests.
-- `./gradlew lintDebug` — Android Lint (must remain enabled).
-- `yarn prebuild:clean` — Regenerate `/android` (never edit `/android` manually; put config changes in `app.json` or `plugins/`).
+- `yarn verify` — Full JS/TS/Kotlin static & test gate (`docs:sync` drift check, `typecheck`, `lint`, `format:check`, `test`).
+- `yarn test:native` — Kotlin JUnit unit tests + Android Lint (must remain enabled).
+- `yarn android:dev` / `./gradlew assembleDebug` — Incremental Android debug build.
+- `yarn prebuild` — Cleanly regenerate `/android` (never edit `/android` manually; put config changes in `app.json` or `plugins/`).
 
 ## Stage Checkpoint Protocol
 
