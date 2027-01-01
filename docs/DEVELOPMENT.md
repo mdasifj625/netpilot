@@ -114,6 +114,19 @@ maestro test maestro/
 5. Extracts the matching `## [VERSION]` section from `CHANGELOG.md` into `release-notes.md` (falls back to GitHub's `generate_release_notes: true` if no matching section is found).
 6. Publishes the GitHub Release with all APKs attached.
 
+### Release Signing & Keystore Setup
+
+- Generate a **PKCS12** release keystore with `./generate_keystore.sh` (uses one shared 24-byte random password for both store and key, refuses to overwrite an existing `netpilot.keystore`, sets `chmod 600`).
+- **Never commit or push** `netpilot.keystore` (`*.keystore`) or `keystore-credentials.txt` — both are gitignored. Back up `netpilot.keystore` and its password in a password manager / encrypted storage forever so future APKs can update existing installs in place.
+- Store the 4 values from `keystore-credentials.txt` **only** in **GitHub → Settings → Secrets and variables → Actions**:
+  - `KEYSTORE_BASE64` (single-line base64 of `netpilot.keystore`)
+  - `KEY_ALIAS` (`netpilot_alias`)
+  - `KEY_PASSWORD`
+  - `KEYSTORE_PASSWORD`
+- Delete the plaintext `keystore-credentials.txt` once copied and backed up.
+- **Updating secrets without a new tag:** If a release workflow fails on signing, update the 4 secrets in GitHub and click **Re-run all jobs** on that tag's workflow run — no new commit or tag is required.
+- *Upgrade note (`v1.5.0` → `v2.0.0`):* `v1.5.0` was signed with `debug.keystore` due to an older regex bug in `plugins/withAndroidSigning.js` (fixed in `v2.0.0`). Users upgrading from `v1.5.0` must uninstall it once before installing `v2.0.0`; all subsequent releases upgrade in place.
+
 ### Hardware Verification Checklist
 
 - [ ] Dual-SIM LTE/5G NR freshness, Wi-Fi 6/6E/7 `TransportInfo`, LAN ICMP vs TCP separation
