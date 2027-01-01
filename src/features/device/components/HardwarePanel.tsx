@@ -1,15 +1,8 @@
 import React from "react";
 import { Text, View } from "react-native";
-import {
-  DataTable,
-  DeviceInfoCard,
-  EmptyState,
-  MetricCard,
-  SectionHeader,
-  StatusBadge,
-  useTheme,
-} from "../../../design-system";
+import { DataTable, DeviceInfoCard, EmptyState, SectionHeader, StatusBadge, useTheme } from "../../../design-system";
 import type { NativeDeviceSnapshot } from "../../../infrastructure/native/deviceDiagnostics";
+import { formatRelativeAge } from "../../../shared/result";
 import { computeUsageRatio, formatCpuFreq, formatStorageGb, getThermalTone } from "../deviceFormatters";
 
 interface HardwarePanelProps {
@@ -17,40 +10,119 @@ interface HardwarePanelProps {
   onCopy: (label: string, value: string) => void;
 }
 
+interface ResourceMeterProps {
+  label: string;
+  totalBytes: number | null;
+  availBytes: number | null;
+  decimals: number;
+  timestamp: number;
+}
+
+function ResourceMeter({ label, totalBytes, availBytes, decimals, timestamp }: ResourceMeterProps) {
+  const { colors, radius, spacing, type } = useTheme();
+  const usage = computeUsageRatio(totalBytes, availBytes);
+  const freeStr = formatStorageGb(availBytes, decimals);
+  const totalStr = formatStorageGb(totalBytes, decimals);
+  const usedStr = usage ? formatStorageGb(usage.usedBytes, decimals) : null;
+
+  const pct = usage?.usedPercent ?? 0;
+  const tone = !usage ? "neutral" : pct >= 92 ? "danger" : pct >= 80 ? "warning" : "neutral";
+  const barColor = pct >= 92 ? colors.statusDanger : pct >= 80 ? colors.statusWarning : colors.accentPrimary;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${freeStr ?? "unavailable"} free${totalStr ? ` of ${totalStr}` : ""}${usedStr ? `, ${usedStr} used (${pct}%)` : ""}`}
+      style={{
+        backgroundColor: colors.bgSurface,
+        borderWidth: 1,
+        borderColor: colors.borderHairline,
+        borderRadius: radius.card,
+        padding: spacing.lg,
+        gap: spacing.sm,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+        <Text style={[type("sectionTitle"), { color: colors.textPrimary, flexShrink: 1 }]}>{label}</Text>
+        {usage ? (
+          <StatusBadge label={`${pct}% used`} tone={tone} />
+        ) : (
+          <StatusBadge label="Unavailable" tone="neutral" />
+        )}
+      </View>
+
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          columnGap: spacing.sm,
+          rowGap: 2,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.xs }}>
+          <Text style={[type("metricCard"), { color: freeStr ? colors.textPrimary : colors.textMuted }]}>
+            {freeStr ?? "—"}
+          </Text>
+          {freeStr ? <Text style={[type("label"), { color: colors.textSecondary }]}>free</Text> : null}
+        </View>
+
+        {totalStr && usedStr ? (
+          <Text style={[type("captionMono"), { color: colors.textSecondary }]}>
+            {usedStr} used · of {totalStr}
+          </Text>
+        ) : null}
+      </View>
+
+      <View
+        style={{
+          height: 4,
+          borderRadius: radius.bar,
+          backgroundColor: colors.bgElevated,
+          overflow: "hidden",
+        }}
+      >
+        {usage ? (
+          <View
+            style={{
+              height: "100%",
+              width: `${pct}%`,
+              borderRadius: radius.bar,
+              backgroundColor: barColor,
+            }}
+          />
+        ) : null}
+      </View>
+
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={[type("caption"), { color: colors.textMuted }]}>{formatRelativeAge(timestamp)}</Text>
+        <Text style={[type("captionMono"), { color: colors.textMuted }]}>Reported</Text>
+      </View>
+    </View>
+  );
+}
+
 export function HardwarePanel({ snapshot, onCopy }: HardwarePanelProps) {
   const { colors, spacing, type } = useTheme();
-  const ramUsage = computeUsageRatio(snapshot.totalRamBytes, snapshot.availRamBytes);
-  const storageUsage = computeUsageRatio(snapshot.storageTotalBytes, snapshot.storageAvailBytes);
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <View style={{ flexDirection: "row", gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <MetricCard
-            label="RAM free"
-            value={snapshot.availRamBytes !== null ? (snapshot.availRamBytes / 1024 / 1024 / 1024).toFixed(2) : null}
-            unit="GB"
-            source="reported"
-            timestamp={snapshot.timestamp}
-            available={snapshot.availRamBytes !== null}
-            statusLabel={ramUsage ? `${ramUsage.usedPercent}% used` : undefined}
-            statusTone={ramUsage && ramUsage.usedPercent >= 90 ? "warning" : "neutral"}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <MetricCard
-            label="Storage free"
-            value={
-              snapshot.storageAvailBytes !== null ? (snapshot.storageAvailBytes / 1024 / 1024 / 1024).toFixed(1) : null
-            }
-            unit="GB"
-            source="reported"
-            timestamp={snapshot.timestamp}
-            available={snapshot.storageAvailBytes !== null}
-            statusLabel={storageUsage ? `${storageUsage.usedPercent}% used` : undefined}
-            statusTone={storageUsage && storageUsage.usedPercent >= 90 ? "warning" : "neutral"}
-          />
-        </View>
+      <View style={{ gap: spacing.md }}>
+        <ResourceMeter
+          label="RAM"
+          totalBytes={snapshot.totalRamBytes}
+          availBytes={snapshot.availRamBytes}
+          decimals={2}
+          timestamp={snapshot.timestamp}
+        />
+        <ResourceMeter
+          label="Internal storage"
+          totalBytes={snapshot.storageTotalBytes}
+          availBytes={snapshot.storageAvailBytes}
+          decimals={1}
+          timestamp={snapshot.timestamp}
+        />
       </View>
 
       <DeviceInfoCard
